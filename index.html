@@ -271,6 +271,19 @@ function pintar() {
 pintar();
 setInterval(pintar, 1000);
 
+// Si se publica una versión nueva, el mapa se recarga solo (evita que alguien se quede con una versión antigua)
+const VERSION_PAGINA = "2026-12-17-4";
+async function revisarVersion() {
+  try {
+    const r = await fetch("./version.txt?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    const v = (await r.text()).trim();
+    if (v && v !== VERSION_PAGINA) location.replace(location.pathname + "?v=" + encodeURIComponent(v) + location.hash);
+  } catch {}
+}
+setInterval(revisarVersion, 60000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") revisarVersion(); });
+
 // ---------- Datos: servidor MQTT público (versión de prueba) ----------
 const num = (x) => typeof x === "number" && isFinite(x);
 const urlBroker = new URLSearchParams(location.search).get("broker") || PRUEBA.broker;
