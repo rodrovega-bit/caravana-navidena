@@ -50,6 +50,12 @@
   .info { display:flex; align-items:center; gap:8px; margin-top:9px; font-size:.8rem; color:#555; }
   .chip { white-space:nowrap; flex:none; padding:2px 9px; border-radius:999px; font-size:.72rem; font-weight:900; color:#fff; background:#757575; }
   .chip.ruta { background:var(--verde); } .chip.pausa { background:var(--oro); color:#3e2a00; } .chip.fin { background:#455a64; } .chip.perdida { background:var(--rojo); }
+  .cuenta { margin-top:9px; display:none; }
+  .cuenta .fila { display:flex; justify-content:space-between; align-items:baseline; font-size:.88rem; font-weight:800; color:#1d2a1d; }
+  .cuenta .fila b { font-size:1.15rem; color:var(--rojo); font-variant-numeric:tabular-nums; }
+  .cuenta .fila.ok { color:var(--verde); }
+  .barra { height:7px; border-radius:99px; background:#e6e1d3; overflow:hidden; margin-top:5px; }
+  .barra i { display:block; height:100%; width:0; border-radius:99px; background:linear-gradient(90deg,var(--verde),#66bb6a); }
   .mensaje { margin-top:8px; padding:7px 10px; background:#fff3c4; border-left:4px solid var(--oro); border-radius:6px; font-size:.88rem; display:none; }
   .botones { display:flex; gap:8px; margin-top:10px; }
   .botones button, .botones a { flex:1; border:0; border-radius:10px; padding:9px 6px; font:inherit; font-size:.85rem; font-weight:800; cursor:pointer; text-align:center; text-decoration:none; }
@@ -91,6 +97,10 @@
     </div>
   </div>
   <div class="info"><span id="chip" class="chip">…</span><span id="info">Esperando la primera señal</span></div>
+  <div class="cuenta" id="cuenta" aria-live="off">
+    <div class="fila" id="cuentaFila"><span id="cuentaTxt">🔄 Próxima actualización en</span><b id="cuentaNum">5</b></div>
+    <div class="barra"><i id="barra"></i></div>
+  </div>
   <div class="mensaje" id="mensaje"></div>
   <div class="botones">
     <button class="b1" id="btnIr">📍 Ver caravana</button>
@@ -276,11 +286,9 @@ function pintar() {
   else if (e === "ruta") { chip = "Sin señal"; clase = "perdida"; }
   $("chip").textContent = chip; $("chip").className = "chip " + clase;
   let info = ultima ? "Ubicación actualizada " + hace(edad) : "Esperando la primera señal de la caravana";
-  if (ultima && !sinSenal && (e === "ruta" || e === "pausa")) {
-    const cada = TRANSMISION.segundosEntreEnvios || 5;
-    const falta = Math.ceil(cada - ((Date.now() - ultimaLlegada) / 1000) % cada);
-    info = `🔄 Cada ${cada} s · próxima en ${Math.max(1, Math.min(cada, falta))} s`;
-  }
+  if (ultima && !sinSenal && e !== "fin") info = `Se actualiza sola cada ${TRANSMISION.segundosEntreEnvios || 5} segundos`;
+  contadorActivo = !!ultima && !sinSenal && e !== "fin";
+  $("cuenta").style.display = contadorActivo ? "block" : "none";
   if (e === "ruta" && sinSenal && ultima) info = "Última posición conocida, " + hace(edad);
   $("info").textContent = info;
 
@@ -294,11 +302,28 @@ function pintar() {
   $("mensaje").style.display = msg ? "block" : "none";
   $("mensaje").textContent = msg ? "📣 " + msg : "";
 }
+// Contador visible: barra que se llena en 5 s, cuenta regresiva y aviso al actualizar
+let contadorActivo = false;
+function contador() {
+  if (contadorActivo) {
+    const cada = (TRANSMISION.segundosEntreEnvios || 5) * 1000;
+    const pasado = Date.now() - ultimaLlegada;
+    if (pasado < 1200) {
+      $("cuentaFila").className = "fila ok"; $("cuentaTxt").textContent = "✓ ¡Ubicación actualizada!"; $("cuentaNum").textContent = "";
+    } else {
+      const falta = Math.max(1, Math.ceil((cada - (pasado % cada)) / 1000));
+      $("cuentaFila").className = "fila"; $("cuentaTxt").textContent = "🔄 Próxima actualización en"; $("cuentaNum").textContent = falta + " s";
+    }
+    $("barra").style.width = Math.min(100, (pasado % cada) / cada * 100) + "%";
+  }
+  requestAnimationFrame(contador);
+}
+requestAnimationFrame(contador);
 pintar();
 setInterval(pintar, 1000);
 
 // Si se publica una versión nueva, el mapa se recarga solo (evita que alguien se quede con una versión antigua)
-const VERSION_PAGINA = "2026-12-17-8";
+const VERSION_PAGINA = "2026-12-17-9";
 async function revisarVersion() {
   try {
     const r = await fetch("./version.txt?t=" + Date.now(), { cache: "no-store" });
