@@ -182,7 +182,7 @@ function ponerPosicion(p) {
   if (!primera && fix === mov.fix) { pintar(); return; } // misma lectura reenviada (detenido): solo confirma que sigue en vivo
   const ll = L.latLng(p.lat, p.lng);
   // lecturas intermedias: [lat, lng, ms antes de esta lectura], de la más antigua a la más nueva
-  const tr = Array.isArray(p.tr) ? p.tr.filter((x) => Array.isArray(x) && x.length === 3 && x.every((n) => typeof n === "number" && isFinite(n)) && x[2] > 0 && x[2] <= 10000).sort((a, b) => b[2] - a[2]) : [];
+  const tr = Array.isArray(p.tr) ? p.tr.filter((x) => Array.isArray(x) && x.length === 3 && x.every((n) => typeof n === "number" && isFinite(n)) && x[2] > 0 && x[2] <= 120000).sort((a, b) => b[2] - a[2]) : [];
   const nuevos = tr.filter((x) => !mov.fix || fix - x[2] > mov.fix).map((x) => L.latLng(x[0], x[1]));
   nuevos.push(ll);
   for (const q of nuevos) { const pts = rastro.getLatLngs(), u = pts[pts.length - 1]; if (!u || u.distanceTo(q) >= 4) rastro.addLatLng(q); }
@@ -198,7 +198,7 @@ function ponerPosicion(p) {
     const total = largos[largos.length - 1];
     if (total > 1500) { mov.disp = ll; marcador.setLatLng(ll); } // salto muy grande: directo
     else if (total > 0.5) {
-      Object.assign(mov, { camino, largos, total, t0: performance.now(), dur: Math.min(1500, 300 + total * 25) });
+      Object.assign(mov, { camino, largos, total, t0: performance.now(), dur: Math.min(2500, 400 + total * 15) });
       const dx = ll.lng - camino[Math.max(0, camino.length - 2)].lng;
       if (Math.abs(dx) > 0.000005) { const izq = dx < 0; if (izq !== haciaIzq) { haciaIzq = izq; ponerIcono(iconoViejo); } }
       if (!mov.corriendo) { mov.corriendo = true; requestAnimationFrame(cuadro); }
@@ -323,7 +323,7 @@ pintar();
 setInterval(pintar, 1000);
 
 // Si se publica una versión nueva, el mapa se recarga solo (evita que alguien se quede con una versión antigua)
-const VERSION_PAGINA = "2026-12-17-9";
+const VERSION_PAGINA = "2026-12-17-10";
 async function revisarVersion() {
   try {
     const r = await fetch("./version.txt?t=" + Date.now(), { cache: "no-store" });
@@ -354,7 +354,7 @@ const clientes = brokers.map((url) => {
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") clientes.forEach((c) => { if (!c.connected) c.reconnect(); }); });
 // Vigilante: si en 15 s no llegó nada (conexión "dormida" en el celular), reconecta y pide de nuevo la última posición
 setInterval(() => {
-  if (!ultima || Date.now() - ultimaLlegada < 15000) return;
+  if (!ultima || Date.now() - ultimaLlegada < (TRANSMISION.segundosEntreEnvios * 2 + 10) * 1000) return;
   clientes.forEach((c) => { if (c.connected) { c.unsubscribe(PRUEBA.canal + "/+", () => c.subscribe(PRUEBA.canal + "/+")); } else c.reconnect(); });
 }, 5000);
 function alMensaje(topic, msg) {
@@ -364,7 +364,7 @@ function alMensaje(topic, msg) {
     const ts = num(v.ts) ? v.ts : Date.now();
     if (ts <= tsPos) return; // repetido (llegó por el otro servidor) o más antiguo
     tsPos = ts;
-    ponerPosicion({ lat: v.lat, lng: v.lng, acc: num(v.acc) ? v.acc : 0, vel: num(v.vel) ? v.vel : -1, ts, fix: num(v.fix) ? v.fix : ts });
+    ponerPosicion({ lat: v.lat, lng: v.lng, acc: num(v.acc) ? v.acc : 0, vel: num(v.vel) ? v.vel : -1, ts, fix: num(v.fix) ? v.fix : ts, tr: Array.isArray(v.tr) ? v.tr.slice(0, 200) : [] });
   } else if (k === "estado" && v && typeof v === "object") {
     const ts = num(v.ts) ? v.ts : 0;
     if (ts && ts < tsEstado) return;

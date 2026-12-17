@@ -219,7 +219,7 @@ function alRecibir(pos) {
   }
   if (!precOk || !saltoOk || (aceptada && fix <= aceptada.fix)) { descartadas++; $("dDesc").textContent = descartadas; return; }
   aceptada = p;
-  tramo.push([p.lat, p.lng, p.fix]); if (tramo.length > 12) tramo.shift();
+  { const u = tramo[tramo.length - 1]; if (!u || distancia({ lat: u[0], lng: u[1] }, p) >= 3) tramo.push([p.lat, p.lng, p.fix]); } if (tramo.length > 80) tramo.shift(); // lecturas del último intervalo (cada 3 m)
   pendiente = p;
   // la primera lectura se envía de inmediato; después, cada X segundos (ver abajo)
   if (!ultimoEnvio) enviar();
@@ -230,12 +230,14 @@ function alRecibir(pos) {
 setInterval(() => { if (watchId !== null && pendiente && Date.now() - ultimoEnvio >= TRANSMISION.segundosEntreEnvios * 1000 - 100) enviar(); }, 200);
 function enviar() {
   const p = pendiente; ultimoEnvio = Date.now();
-  const tr = tramo.filter((x) => p.fix - x[2] <= 6500).map((x) => [x[0], x[1], p.fix - x[2]]);
+  const tr = tramo.filter((x) => p.fix - x[2] <= TRANSMISION.segundosEntreEnvios * 1000 + 2000).map((x) => [x[0], x[1], p.fix - x[2]]);
   publicar("actual", { ...p, tr, ts: ultimoEnvio }, 0);
   cuenta++; $("dCnt").textContent = cuenta; $("dUlt").textContent = new Date().toLocaleTimeString();
-  const u = rastro[rastro.length - 1];
-  if (!u || distancia({ lat: u[0], lng: u[1] }, p) >= TRANSMISION.metrosParaRastro) {
-    rastro.push([p.lat, p.lng]);
+  for (const q of [...tr.slice().sort((a, b) => b[2] - a[2]).map((x) => ({ lat: x[0], lng: x[1] })), p]) {
+    const u = rastro[rastro.length - 1];
+    if (!u || distancia({ lat: u[0], lng: u[1] }, q) >= TRANSMISION.metrosParaRastro) rastro.push([q.lat, q.lng]);
+  }
+  {
     if (rastro.length > TRANSMISION.puntosMaxRastro) rastro = rastro.slice(-TRANSMISION.puntosMaxRastro);
     try { localStorage.setItem("prueba-rastro", JSON.stringify(rastro)); } catch {}
   }
