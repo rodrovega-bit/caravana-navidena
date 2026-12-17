@@ -146,26 +146,41 @@ $("btnSeguir").onclick = () => {
 $("btnIr").onclick = () => { if (ultima) mapa.setView([ultima.lat, ultima.lng], Math.max(mapa.getZoom(), 16)); };
 mapa.on("dragstart", () => { if (seguir) $("btnSeguir").click(); });
 
+// Movimiento continuo: el trineo se desliza entre posiciones al ritmo en que llegan los datos
+const mov = { desde: null, hasta: null, t0: 0, dur: 1000, ultimaLlegada: 0, corriendo: false };
 function ponerPosicion(p) {
   if (!p || typeof p.lat !== "number" || typeof p.lng !== "number") return;
   const primera = !ultima;
   ultima = p;
   const ll = [p.lat, p.lng];
-  if (!marcador) marcador = L.marker(ll, { icon: iconoSanta(false), zIndexOffset: 1000 }).addTo(mapa).bindPopup("¡Aquí va el Viejito Pascuero! 🎅");
-  else animarA(marcador, ll);
-  if (primera) mapa.setView(ll, Math.max(mapa.getZoom(), 15));
-  else if (seguir) mapa.panTo(ll, { animate: true });
+  const ahora = performance.now();
+  if (!marcador) {
+    marcador = L.marker(ll, { icon: iconoSanta(false), zIndexOffset: 1000 }).addTo(mapa).bindPopup("¡Aquí va el Viejito Pascuero! 🎅");
+    mov.hasta = L.latLng(ll);
+  } else {
+    // Dura lo mismo que el intervalo entre datos, así nunca se queda quieto entre uno y otro
+    const intervalo = mov.ultimaLlegada ? ahora - mov.ultimaLlegada : 1000;
+    mov.desde = marcador.getLatLng();
+    mov.hasta = L.latLng(ll);
+    mov.t0 = ahora;
+    mov.dur = Math.min(Math.max(intervalo * 1.1, 400), 5000);
+    if (mov.desde.distanceTo(mov.hasta) > 2000) mov.dur = 0; // salto grande: sin animación
+    if (!mov.corriendo) { mov.corriendo = true; requestAnimationFrame(cuadro); }
+  }
+  mov.ultimaLlegada = ahora;
+  // El recorrido se dibuja en vivo detrás del trineo
+  const pts = rastro.getLatLngs(), u = pts[pts.length - 1];
+  if (!u || u.distanceTo(ll) >= 5) rastro.addLatLng(ll);
+  if (primera) mapa.setView(ll, Math.max(mapa.getZoom(), 16));
   pintar();
 }
 
-function animarA(m, destino) {
-  const ini = m.getLatLng(), t0 = performance.now(), dur = 1200;
-  const paso = (t) => {
-    const k = Math.min(1, (t - t0) / dur);
-    m.setLatLng([ini.lat + (destino[0] - ini.lat) * k, ini.lng + (destino[1] - ini.lng) * k]);
-    if (k < 1) requestAnimationFrame(paso);
-  };
-  requestAnimationFrame(paso);
+function cuadro(t) {
+  const k = mov.dur ? Math.min(1, (t - mov.t0) / mov.dur) : 1;
+  const pos = L.latLng(mov.desde.lat + (mov.hasta.lat - mov.desde.lat) * k, mov.desde.lng + (mov.hasta.lng - mov.desde.lng) * k);
+  marcador.setLatLng(pos);
+  if (seguir) mapa.panTo(pos, { animate: false });
+  if (k < 1) requestAnimationFrame(cuadro); else mov.corriendo = false;
 }
 
 function hace(ms) {
@@ -239,7 +254,7 @@ function pintar() {
   $("mensaje").textContent = msg ? "📣 " + msg : "";
 }
 pintar();
-setInterval(pintar, 5000);
+setInterval(pintar, 1000);
 
 // ---------- Datos: servidor MQTT público (versión de prueba) ----------
 const num = (x) => typeof x === "number" && isFinite(x);
@@ -260,6 +275,7 @@ cli.on("message", (topic, msg) => {
     pintar();
   } else if (k === "rastro" && Array.isArray(v)) {
     rastro.setLatLngs(v.filter((p) => Array.isArray(p) && num(p[0]) && num(p[1])).slice(-TRANSMISION.puntosMaxRastro));
+    if (ultima) rastro.addLatLng([ultima.lat, ultima.lng]); // no cortar la punta dibujada en vivo
   }
 });
 </script>

@@ -47,7 +47,7 @@ export const EVENTO = {
 
 // 3) Ajustes de transmisión (celular de la camioneta)
 export const TRANSMISION = {
-  segundosEntreEnvios: 4,     // cada cuánto se actualiza la posición
+  segundosEntreEnvios: 1,     // cada cuánto se envía la posición (1 = tiempo real)
   metrosParaRastro: 20,       // distancia mínima para dibujar el recorrido
   puntosMaxRastro: 800,       // máximo de puntos del recorrido que se muestran
 };

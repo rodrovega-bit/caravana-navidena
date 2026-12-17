@@ -142,7 +142,7 @@ $("btnTx").onclick = () => (watchId === null ? iniciar() : detener());
 function iniciar() {
   if (!("geolocation" in navigator)) return alert("Este navegador no tiene GPS disponible.");
   if (!isSecureContext) return alert("El GPS solo funciona si la página se abre con https://");
-  watchId = navigator.geolocation.watchPosition(alRecibir, alError, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+  watchId = navigator.geolocation.watchPosition(alRecibir, alError, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
   $("btnTx").textContent = "■ Detener transmisión"; $("btnTx").className = "stop";
   $("dTx").textContent = "Buscando GPS…"; $("dTx").className = "warn";
   pedirWakeLock();
