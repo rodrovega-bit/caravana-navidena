@@ -164,7 +164,7 @@ mapa.on("dragstart", () => { if (seguir) $("btnSeguir").click(); });
 // 3) el trineo se dibuja donde debería estar AHORA (compensa los 1–2 s de atraso),
 //    y se desliza suavemente hacia ese punto.
 const mov = { base: null, tBase: 0, vLat: 0, vLng: 0, fix: 0, prev: null, disp: null, tUlt: 0, corriendo: false };
-const MAX_PREDICCION = 3000; // ms: nunca "adivina" más de 3 s hacia adelante
+const MAX_PREDICCION = (TRANSMISION.segundosEntreEnvios + 2) * 1000; // ms: cubre el intervalo entre envíos, sin adivinar de más
 let circuloPrecision = null;
 function ponerPosicion(p) {
   if (!p || typeof p.lat !== "number" || typeof p.lng !== "number") return;
@@ -173,7 +173,12 @@ function ponerPosicion(p) {
   const fix = typeof p.fix === "number" ? p.fix : p.ts;
   if (!primera && fix === mov.fix) { pintar(); return; } // misma lectura reenviada: solo confirma que sigue en vivo
   const ll = L.latLng(p.lat, p.lng);
-  // velocidad a partir de la lectura anterior
+  // Lecturas intermedias (últimos segundos): [lat, lng, ms antes de esta lectura]
+  const tr = Array.isArray(p.tr) ? p.tr.filter((x) => Array.isArray(x) && x.length === 3 && x.every((n) => typeof n === "number" && isFinite(n)) && x[2] >= 0 && x[2] <= 10000).sort((a, b) => b[2] - a[2]) : [];
+  for (const x of tr) { const pts0 = rastro.getLatLngs(), u0 = pts0[pts0.length - 1]; if (!u0 || u0.distanceTo([x[0], x[1]]) >= 4) rastro.addLatLng([x[0], x[1]]); }
+  // velocidad: con las 2 lecturas más recientes del tramo (≈1 s), así detecta los giros al tiro
+  const penult = tr.filter((x) => x[2] >= 700).pop();
+  if (penult) mov.prev = { ll: L.latLng(penult[0], penult[1]), fix: fix - penult[2] };
   if (mov.prev && fix > mov.prev.fix) {
     const dt = fix - mov.prev.fix;
     if (dt >= 300 && dt <= 15000) {
@@ -182,8 +187,9 @@ function ponerPosicion(p) {
       const detenido = (typeof p.vel === "number" && p.vel >= 0 && p.vel < 0.8) || mps < 0.8;
       if (detenido || mps > 50) { vLat = 0; vLng = 0; }
       // suavizado: mezcla con la velocidad anterior para no dar tirones
-      mov.vLat = detenido ? 0 : (mov.vLat * 0.35 + vLat * 0.65);
-      mov.vLng = detenido ? 0 : (mov.vLng * 0.35 + vLng * 0.65);
+      const mezcla = penult ? 0.85 : 0.65; // con lecturas de 1 s se confía más en la dirección nueva
+      mov.vLat = detenido ? 0 : (mov.vLat * (1 - mezcla) + vLat * mezcla);
+      mov.vLng = detenido ? 0 : (mov.vLng * (1 - mezcla) + vLng * mezcla);
       if (!detenido && Math.abs(mov.vLng) * 1000 > 0.000005) { const izq = mov.vLng < 0; if (izq !== haciaIzq) { haciaIzq = izq; ponerIcono(iconoViejo); } }
     } else if (dt > 15000) { mov.vLat = 0; mov.vLng = 0; }
   }
@@ -301,7 +307,7 @@ pintar();
 setInterval(pintar, 1000);
 
 // Si se publica una versión nueva, el mapa se recarga solo (evita que alguien se quede con una versión antigua)
-const VERSION_PAGINA = "2026-12-17-6";
+const VERSION_PAGINA = "2026-12-17-7";
 async function revisarVersion() {
   try {
     const r = await fetch("./version.txt?t=" + Date.now(), { cache: "no-store" });

@@ -197,7 +197,7 @@ function detener() {
   if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
 }
 // Filtro de calidad: solo se publican lecturas precisas y físicamente posibles
-let aceptada = null, descartadas = 0;
+let aceptada = null, descartadas = 0, tramo = []; // tramo = lecturas buenas recientes (1 por segundo aprox.)
 const PREC_BUENA = 35;       // m: precisión normal aceptada
 const PREC_TOLERADA = 120;   // m: aceptada solo si llevamos rato sin una buena
 function alRecibir(pos) {
@@ -219,17 +219,19 @@ function alRecibir(pos) {
   }
   if (!precOk || !saltoOk || (aceptada && fix <= aceptada.fix)) { descartadas++; $("dDesc").textContent = descartadas; return; }
   aceptada = p;
+  tramo.push([p.lat, p.lng, p.fix]); if (tramo.length > 12) tramo.shift();
   pendiente = p;
-  // se envía cada lectura buena apenas llega (máximo ~1 por segundo)
-  if (ahora - ultimoEnvio >= 700) enviar();
+  // la primera lectura se envía de inmediato; después, cada X segundos (ver abajo)
+  if (!ultimoEnvio) enviar();
   const sig = PARADAS[estado.parada + 1];
   if (sig && distancia(p, sig) <= (EVENTO.metrosLlegada || 70)) guardarEstado({ parada: estado.parada + 1 });
 }
-// "Sigo vivo": si el GPS no entrega lecturas nuevas (detenido), se reenvía la última cada 3 s
-setInterval(() => { if (watchId !== null && pendiente && Date.now() - ultimoEnvio >= 3000) enviar(); }, 1000);
+// Envío regular cada X segundos con la lectura más reciente (aunque estés detenido: así el mapa sabe que sigues en vivo)
+setInterval(() => { if (watchId !== null && pendiente && Date.now() - ultimoEnvio >= TRANSMISION.segundosEntreEnvios * 1000 - 100) enviar(); }, 200);
 function enviar() {
   const p = pendiente; ultimoEnvio = Date.now();
-  publicar("actual", { ...p, ts: ultimoEnvio }, 0);
+  const tr = tramo.filter((x) => p.fix - x[2] <= 6500).map((x) => [x[0], x[1], p.fix - x[2]]);
+  publicar("actual", { ...p, tr, ts: ultimoEnvio }, 0);
   cuenta++; $("dCnt").textContent = cuenta; $("dUlt").textContent = new Date().toLocaleTimeString();
   const u = rastro[rastro.length - 1];
   if (!u || distancia({ lat: u[0], lng: u[1] }, p) >= TRANSMISION.metrosParaRastro) {
