@@ -69,6 +69,7 @@
   <div class="dato"><span>Precisión GPS</span><b id="dAcc">—</b></div>
   <div class="dato"><span>Último envío</span><b id="dUlt">—</b></div>
   <div class="dato"><span>Envíos</span><b id="dCnt">0</b></div>
+  <div class="dato"><span>Lecturas imprecisas descartadas</span><b id="dDesc">0</b></div>
   <div class="dato"><span>Pantalla siempre encendida</span><b id="dWake">—</b></div>
 </div>
 
@@ -195,28 +196,46 @@ function detener() {
   $("dTx").textContent = "Detenida"; $("dTx").className = "mal";
   if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
 }
+// Filtro de calidad: solo se publican lecturas precisas y físicamente posibles
+let aceptada = null, descartadas = 0;
+const PREC_BUENA = 35;       // m: precisión normal aceptada
+const PREC_TOLERADA = 120;   // m: aceptada solo si llevamos rato sin una buena
 function alRecibir(pos) {
-  const c = pos.coords;
+  const c = pos.coords, ahora = Date.now();
+  const fix = typeof pos.timestamp === "number" && Math.abs(ahora - pos.timestamp) < 60000 ? Math.round(pos.timestamp) : ahora;
   $("dAcc").textContent = Math.round(c.accuracy) + " m";
-  $("dAcc").className = c.accuracy < 30 ? "ok" : c.accuracy < 100 ? "warn" : "mal";
+  $("dAcc").className = c.accuracy <= 20 ? "ok" : c.accuracy <= PREC_BUENA ? "warn" : "mal";
   $("dTx").textContent = "Transmitiendo"; $("dTx").className = "ok";
-  if (c.accuracy > 200) return;
-  pendiente = { lat: +c.latitude.toFixed(6), lng: +c.longitude.toFixed(6), acc: Math.round(c.accuracy), vel: c.speed ?? 0 };
-  if (mini) { const primera = !mini.hasLayer(yo); yo.setLatLng([pendiente.lat, pendiente.lng]).addTo(mini); if (primera) mini.setView([pendiente.lat, pendiente.lng], 17); else mini.panTo([pendiente.lat, pendiente.lng], { animate: false }); }
-  if (Date.now() - ultimoEnvio >= TRANSMISION.segundosEntreEnvios * 1000) enviar();
+  const p = { lat: +c.latitude.toFixed(6), lng: +c.longitude.toFixed(6), acc: Math.round(c.accuracy), vel: typeof c.speed === "number" && c.speed >= 0 ? +c.speed.toFixed(1) : -1, fix };
+  if (mini) { const primera = !mini.hasLayer(yo); yo.setLatLng([p.lat, p.lng]).addTo(mini); if (primera) mini.setView([p.lat, p.lng], 17); else mini.panTo([p.lat, p.lng], { animate: false }); }
+  // 1) precisión
+  const sinBuenaHace = aceptada ? fix - aceptada.fix : Infinity;
+  const precOk = c.accuracy <= PREC_BUENA || (c.accuracy <= PREC_TOLERADA && sinBuenaHace > 15000);
+  // 2) salto imposible (rebote del GPS): más de 50 m/s (180 km/h) respecto de la última buena
+  let saltoOk = true;
+  if (aceptada && fix > aceptada.fix) {
+    const v = distancia(aceptada, p) / ((fix - aceptada.fix) / 1000);
+    saltoOk = v <= 50 || fix - aceptada.fix > 30000;
+  }
+  if (!precOk || !saltoOk || (aceptada && fix <= aceptada.fix)) { descartadas++; $("dDesc").textContent = descartadas; return; }
+  aceptada = p;
+  pendiente = p;
+  // se envía cada lectura buena apenas llega (máximo ~1 por segundo)
+  if (ahora - ultimoEnvio >= 700) enviar();
   const sig = PARADAS[estado.parada + 1];
-  if (sig && distancia(pendiente, sig) <= (EVENTO.metrosLlegada || 70)) guardarEstado({ parada: estado.parada + 1 });
+  if (sig && distancia(p, sig) <= (EVENTO.metrosLlegada || 70)) guardarEstado({ parada: estado.parada + 1 });
 }
-setInterval(() => { if (watchId !== null && pendiente && Date.now() - ultimoEnvio >= TRANSMISION.segundosEntreEnvios * 1000) enviar(); }, 1000);
+// "Sigo vivo": si el GPS no entrega lecturas nuevas (detenido), se reenvía la última cada 3 s
+setInterval(() => { if (watchId !== null && pendiente && Date.now() - ultimoEnvio >= 3000) enviar(); }, 1000);
 function enviar() {
   const p = pendiente; ultimoEnvio = Date.now();
-  publicar("actual", { ...p, ts: Date.now() }, 0);
+  publicar("actual", { ...p, ts: ultimoEnvio }, 0);
   cuenta++; $("dCnt").textContent = cuenta; $("dUlt").textContent = new Date().toLocaleTimeString();
   const u = rastro[rastro.length - 1];
   if (!u || distancia({ lat: u[0], lng: u[1] }, p) >= TRANSMISION.metrosParaRastro) {
     rastro.push([p.lat, p.lng]);
     if (rastro.length > TRANSMISION.puntosMaxRastro) rastro = rastro.slice(-TRANSMISION.puntosMaxRastro);
-    localStorage.setItem("prueba-rastro", JSON.stringify(rastro));
+    try { localStorage.setItem("prueba-rastro", JSON.stringify(rastro)); } catch {}
   }
   if (Date.now() - ultimoRastroEnvio > 10000) { ultimoRastroEnvio = Date.now(); publicar("rastro", rastro); }
 }

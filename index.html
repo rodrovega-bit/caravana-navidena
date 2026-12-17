@@ -158,44 +158,73 @@ $("btnSeguir").onclick = () => {
 $("btnIr").onclick = () => { if (ultima) mapa.setView([ultima.lat, ultima.lng], Math.max(mapa.getZoom(), 16)); };
 mapa.on("dragstart", () => { if (seguir) $("btnSeguir").click(); });
 
-// Movimiento continuo: el trineo se desliza entre posiciones al ritmo en que llegan los datos
-const mov = { desde: null, hasta: null, t0: 0, dur: 1000, ultimaLlegada: 0, corriendo: false };
+// Movimiento lo más exacto posible:
+// 1) cada lectura trae la hora exacta del GPS (fix);
+// 2) con las dos últimas lecturas se calcula velocidad y dirección;
+// 3) el trineo se dibuja donde debería estar AHORA (compensa los 1–2 s de atraso),
+//    y se desliza suavemente hacia ese punto.
+const mov = { base: null, tBase: 0, vLat: 0, vLng: 0, fix: 0, prev: null, disp: null, tUlt: 0, corriendo: false };
+const MAX_PREDICCION = 3000; // ms: nunca "adivina" más de 3 s hacia adelante
+let circuloPrecision = null;
 function ponerPosicion(p) {
   if (!p || typeof p.lat !== "number" || typeof p.lng !== "number") return;
   const primera = !ultima;
   ultima = p;
-  const ll = [p.lat, p.lng];
-  const ahora = performance.now();
+  const fix = typeof p.fix === "number" ? p.fix : p.ts;
+  if (!primera && fix === mov.fix) { pintar(); return; } // misma lectura reenviada: solo confirma que sigue en vivo
+  const ll = L.latLng(p.lat, p.lng);
+  // velocidad a partir de la lectura anterior
+  if (mov.prev && fix > mov.prev.fix) {
+    const dt = fix - mov.prev.fix;
+    if (dt >= 300 && dt <= 15000) {
+      let vLat = (ll.lat - mov.prev.ll.lat) / dt, vLng = (ll.lng - mov.prev.ll.lng) / dt;
+      const mps = mov.prev.ll.distanceTo(ll) / (dt / 1000);
+      const detenido = (typeof p.vel === "number" && p.vel >= 0 && p.vel < 0.8) || mps < 0.8;
+      if (detenido || mps > 50) { vLat = 0; vLng = 0; }
+      // suavizado: mezcla con la velocidad anterior para no dar tirones
+      mov.vLat = detenido ? 0 : (mov.vLat * 0.35 + vLat * 0.65);
+      mov.vLng = detenido ? 0 : (mov.vLng * 0.35 + vLng * 0.65);
+      if (!detenido && Math.abs(mov.vLng) * 1000 > 0.000005) { const izq = mov.vLng < 0; if (izq !== haciaIzq) { haciaIzq = izq; ponerIcono(iconoViejo); } }
+    } else if (dt > 15000) { mov.vLat = 0; mov.vLng = 0; }
+  }
+  mov.prev = { ll, fix };
+  mov.fix = fix;
+  mov.base = ll;
+  // cuánto tiempo pasó desde que el GPS tomó la lectura (atraso de red), acotado por si los relojes difieren
+  const edad = Math.min(Math.max(Date.now() + offsetServidor - fix, 0), MAX_PREDICCION);
+  mov.tBase = performance.now() - edad;
   if (!marcador) {
     marcador = L.marker(ll, { icon: iconoSanta(false), zIndexOffset: 100000 }); iconoActual = "false-false"; marcador.addTo(mapa).bindPopup("¡Aquí va el Viejito Pascuero! 🎅");
-    mov.hasta = L.latLng(ll);
-  } else {
-    // Dura lo mismo que el intervalo entre datos, así nunca se queda quieto entre uno y otro
-    const intervalo = mov.ultimaLlegada ? ahora - mov.ultimaLlegada : 1000;
-    mov.desde = marcador.getLatLng();
-    mov.hasta = L.latLng(ll);
-    const dx = mov.hasta.lng - mov.desde.lng;
-    if (Math.abs(dx) > 0.00002) { haciaIzq = dx < 0; ponerIcono(iconoViejo); }
-    mov.t0 = ahora;
-    mov.dur = Math.min(Math.max(intervalo * 1.1, 400), 5000);
-    if (mov.desde.distanceTo(mov.hasta) > 2000) mov.dur = 0; // salto grande: sin animación
-    if (!mov.corriendo) { mov.corriendo = true; requestAnimationFrame(cuadro); }
+    mov.disp = ll;
   }
-  mov.ultimaLlegada = ahora;
-  // El recorrido se dibuja en vivo detrás del trineo
+  // círculo de precisión: solo si el GPS está impreciso, para ser honestos con el público
+  const acc = typeof p.acc === "number" ? p.acc : 0;
+  if (acc > 20) { if (!circuloPrecision) circuloPrecision = L.circle(ll, { radius: acc, color: "#c62828", weight: 1, fillOpacity: .08, interactive: false }).addTo(mapa); circuloPrecision.setLatLng(ll).setRadius(Math.min(acc, 200)); }
+  else if (circuloPrecision) { mapa.removeLayer(circuloPrecision); circuloPrecision = null; }
+  // el recorrido se dibuja con las lecturas reales
   const pts = rastro.getLatLngs(), u = pts[pts.length - 1];
-  if (!u || u.distanceTo(ll) >= 5) rastro.addLatLng(ll);
-  if (primera) mapa.setView(ll, Math.max(mapa.getZoom(), 16), { animate: false });
+  if (!u || u.distanceTo(ll) >= 4) rastro.addLatLng(ll);
+  if (primera) mapa.setView(ll, Math.max(mapa.getZoom(), 17), { animate: false });
+  if (!mov.corriendo) { mov.corriendo = true; mov.tUlt = performance.now(); requestAnimationFrame(cuadro); }
   pintar();
 }
 
 function cuadro(t) {
-  const k = mov.dur ? Math.min(1, (t - mov.t0) / mov.dur) : 1;
-  const pos = L.latLng(mov.desde.lat + (mov.hasta.lat - mov.desde.lat) * k, mov.desde.lng + (mov.hasta.lng - mov.desde.lng) * k);
-  marcador.setLatLng(pos);
-  if (seguir && !mapa._animatingZoom) mapa.panTo(pos, { animate: false }); // no interrumpir un zoom en curso
-  if (k < 1) requestAnimationFrame(cuadro); else mov.corriendo = false;
+  const dt = Math.max(0, t - mov.tUlt); mov.tUlt = t;
+  const adelanto = Math.min(t - mov.tBase, MAX_PREDICCION);
+  const meta = L.latLng(mov.base.lat + mov.vLat * adelanto, mov.base.lng + mov.vLng * adelanto);
+  if (!mov.disp || mov.disp.distanceTo(meta) > 400) mov.disp = meta; // salto grande: directo
+  else {
+    const a = 1 - Math.exp(-dt / 220); // se acerca a la meta en ~0,2 s
+    mov.disp = L.latLng(mov.disp.lat + (meta.lat - mov.disp.lat) * a, mov.disp.lng + (meta.lng - mov.disp.lng) * a);
+  }
+  marcador.setLatLng(mov.disp);
+  if (circuloPrecision) circuloPrecision.setLatLng(mov.disp);
+  if (seguir && !mapa._animatingZoom) mapa.panTo(mov.disp, { animate: false });
+  const quieto = mov.vLat === 0 && mov.vLng === 0 && mov.disp.distanceTo(meta) < 0.05;
+  if (quieto || document.hidden) mov.corriendo = false; else requestAnimationFrame(cuadro);
 }
+document.addEventListener("visibilitychange", () => { if (!document.hidden && marcador && !mov.corriendo) { mov.corriendo = true; mov.tUlt = performance.now(); requestAnimationFrame(cuadro); } });
 
 function hace(ms) {
   const s = Math.max(0, Math.round(ms / 1000));
@@ -272,7 +301,7 @@ pintar();
 setInterval(pintar, 1000);
 
 // Si se publica una versión nueva, el mapa se recarga solo (evita que alguien se quede con una versión antigua)
-const VERSION_PAGINA = "2026-12-17-5";
+const VERSION_PAGINA = "2026-12-17-6";
 async function revisarVersion() {
   try {
     const r = await fetch("./version.txt?t=" + Date.now(), { cache: "no-store" });
@@ -308,7 +337,7 @@ function alMensaje(topic, msg) {
     const ts = num(v.ts) ? v.ts : Date.now();
     if (ts <= tsPos) return; // repetido (llegó por el otro servidor) o más antiguo
     tsPos = ts;
-    ponerPosicion({ lat: v.lat, lng: v.lng, acc: num(v.acc) ? v.acc : 0, vel: num(v.vel) ? v.vel : 0, ts });
+    ponerPosicion({ lat: v.lat, lng: v.lng, acc: num(v.acc) ? v.acc : 0, vel: num(v.vel) ? v.vel : -1, ts, fix: num(v.fix) ? v.fix : ts });
   } else if (k === "estado" && v && typeof v === "object") {
     const ts = num(v.ts) ? v.ts : 0;
     if (ts && ts < tsEstado) return;
