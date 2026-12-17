@@ -7,8 +7,9 @@
 //  nombre del canal podría enviar posiciones falsas.
 
 export const PRUEBA = {
-  // Servidor público (WebSocket seguro). Alternativa: "wss://broker.emqx.io:8084/mqtt"
-  broker: "wss://broker.hivemq.com:8884/mqtt",
+  // Servidores públicos (WebSocket seguro). Se usan los dos a la vez: si uno
+  // se pone lento o se cae, el mapa sigue recibiendo por el otro.
+  brokers: ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"],
   // Nombre único del canal: el transmisor y el mapa deben usar el mismo.
   canal: "caravana-cartagena-08325095",
 };

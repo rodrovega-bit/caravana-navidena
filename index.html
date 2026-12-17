@@ -134,7 +134,7 @@ PARADAS.forEach((p, i) => {
   L.marker([p.lat, p.lng], { icon: L.divIcon({ className: "", html, iconSize: [28, 28], iconAnchor: [14, 14] }) })
     .addTo(mapa).bindPopup(`<b>${p.final ? "Gran cierre" : ordinal(i) + " punto"}</b><br>${esc(p.nombre)}`);
 });
-if (PARADAS.length > 1) mapa.fitBounds(PARADAS.map((p) => [p.lat, p.lng]), { padding: [30, 30] });
+if (PARADAS.length > 1) mapa.fitBounds(PARADAS.map((p) => [p.lat, p.lng]), { padding: [30, 30], animate: false });
 
 const SVG_TRINEO = '<svg class="trineo" viewBox="0 0 120 90" width="112" height="84" aria-hidden="true"><g class="cuerpo"><path d="M20 78 H92 Q108 78 108 64 Q108 56 100 57" fill="none" stroke="#f2b705" stroke-width="5" stroke-linecap="round"/><path d="M34 70 V78 M78 70 V78" stroke="#f2b705" stroke-width="4"/><path d="M24 38 Q14 38 14 26 Q14 16 24 18" fill="none" stroke="#a51c1c" stroke-width="5" stroke-linecap="round"/><ellipse cx="30" cy="34" rx="12" ry="11" fill="#8d5a2b"/><path d="M24 26 Q30 20 36 26" fill="none" stroke="#6b3f1a" stroke-width="2"/><rect x="22" y="18" width="9" height="9" rx="1" fill="#2e7d32"/><path d="M26.5 18 V27" stroke="#f2b705" stroke-width="2"/><rect x="31" y="20" width="8" height="8" rx="1" fill="#1e63c9"/><path d="M35 20 V28" stroke="#fff" stroke-width="2"/><circle cx="62" cy="40" r="15" fill="#d32f2f"/><path d="M50 46 H74" stroke="#222" stroke-width="4"/><rect x="59" y="43" width="6" height="6" rx="1" fill="#f2b705"/><circle cx="68" cy="22" r="9" fill="#f6c9a8"/><path d="M58 23 Q60 39 69 38 Q78 37 78 23 Q72 29 68 28 Q63 29 58 23 Z" fill="#fff"/><circle cx="71" cy="20" r="1.4" fill="#222"/><circle cx="74" cy="24" r="2" fill="#e57373"/><path d="M58 16 Q62 2 76 6 Q86 10 88 20 L80 14 Q76 11 74 14 Z" fill="#d32f2f"/><circle cx="88" cy="21" r="3.5" fill="#fff"/><rect x="57" y="13" width="21" height="5" rx="2.5" fill="#fff" transform="rotate(-8 67 15)"/><path d="M76 40 Q86 36 88 44" fill="none" stroke="#d32f2f" stroke-width="6" stroke-linecap="round"/><circle cx="89" cy="46" r="3.5" fill="#222"/><path d="M18 44 H84 Q100 44 100 56 Q100 70 84 70 H28 Q18 70 18 60 Z" fill="#c62828"/><path d="M18 52 H98" stroke="#f2b705" stroke-width="3"/><path d="M30 59 q6 -6 12 0 q6 6 12 0" fill="none" stroke="#f2b705" stroke-width="2"/></g></svg>';
 let haciaIzq = false, iconoActual = "";
@@ -185,7 +185,7 @@ function ponerPosicion(p) {
   // El recorrido se dibuja en vivo detrás del trineo
   const pts = rastro.getLatLngs(), u = pts[pts.length - 1];
   if (!u || u.distanceTo(ll) >= 5) rastro.addLatLng(ll);
-  if (primera) mapa.setView(ll, Math.max(mapa.getZoom(), 16));
+  if (primera) mapa.setView(ll, Math.max(mapa.getZoom(), 16), { animate: false });
   pintar();
 }
 
@@ -193,7 +193,7 @@ function cuadro(t) {
   const k = mov.dur ? Math.min(1, (t - mov.t0) / mov.dur) : 1;
   const pos = L.latLng(mov.desde.lat + (mov.hasta.lat - mov.desde.lat) * k, mov.desde.lng + (mov.hasta.lng - mov.desde.lng) * k);
   marcador.setLatLng(pos);
-  if (seguir) mapa.panTo(pos, { animate: false });
+  if (seguir && !mapa._animatingZoom) mapa.panTo(pos, { animate: false }); // no interrumpir un zoom en curso
   if (k < 1) requestAnimationFrame(cuadro); else mov.corriendo = false;
 }
 
@@ -272,7 +272,7 @@ pintar();
 setInterval(pintar, 1000);
 
 // Si se publica una versión nueva, el mapa se recarga solo (evita que alguien se quede con una versión antigua)
-const VERSION_PAGINA = "2026-12-17-4";
+const VERSION_PAGINA = "2026-12-17-5";
 async function revisarVersion() {
   try {
     const r = await fetch("./version.txt?t=" + Date.now(), { cache: "no-store" });
@@ -286,26 +286,40 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 
 // ---------- Datos: servidor MQTT público (versión de prueba) ----------
 const num = (x) => typeof x === "number" && isFinite(x);
-const urlBroker = new URLSearchParams(location.search).get("broker") || PRUEBA.broker;
-await new Promise((ok, mal) => { const sc = document.createElement("script"); sc.src = "https://unpkg.com/mqtt@5.18.0/dist/mqtt.min.js"; sc.onload = ok; sc.onerror = mal; document.head.append(sc); });
-const cli = mqtt.connect(urlBroker, { clientId: "ver-" + Math.random().toString(16).slice(2, 10), reconnectPeriod: 3000, connectTimeout: 10000, clean: true });
+const qsB = new URLSearchParams(location.search).get("broker");
+const brokers = qsB ? qsB.split(",") : (PRUEBA.brokers || [PRUEBA.broker]);
+await new Promise((ok, mal) => { if (window.mqtt) return ok(); const sc = document.createElement("script"); sc.src = "https://unpkg.com/mqtt@5.18.0/dist/mqtt.min.js"; sc.onload = ok; sc.onerror = mal; document.head.append(sc); });
 const desconectado = (txt) => { $("vivo").classList.remove("on"); $("vivoTxt").textContent = txt; };
-cli.on("connect", () => { cli.subscribe(PRUEBA.canal + "/+"); pintar(); });
-cli.on("reconnect", () => desconectado("RECONECTANDO"));
-cli.on("offline", () => desconectado("SIN CONEXIÓN"));
-cli.on("message", (topic, msg) => {
+let tsPos = 0, tsEstado = 0;
+// Se escucha en todos los servidores a la vez y se usa el dato más nuevo que llegue
+const clientes = brokers.map((url) => {
+  const c = mqtt.connect(url, { clientId: "ver-" + Math.random().toString(16).slice(2, 10), reconnectPeriod: 2000, connectTimeout: 8000, keepalive: 20, clean: true });
+  c.on("connect", () => { c.subscribe(PRUEBA.canal + "/+"); pintar(); });
+  const revisar = () => { if (!clientes.some((x) => x.connected)) desconectado("RECONECTANDO"); };
+  ["reconnect", "offline", "close"].forEach((ev) => c.on(ev, revisar));
+  c.on("message", alMensaje);
+  return c;
+});
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") clientes.forEach((c) => { if (!c.connected) c.reconnect(); }); });
+function alMensaje(topic, msg) {
   let v; try { v = JSON.parse(msg.toString()); } catch { return; }
   const k = topic.slice(PRUEBA.canal.length + 1);
   if (k === "actual" && v && num(v.lat) && num(v.lng)) {
-    ponerPosicion({ lat: v.lat, lng: v.lng, acc: num(v.acc) ? v.acc : 0, vel: num(v.vel) ? v.vel : 0, ts: num(v.ts) ? v.ts : Date.now() });
+    const ts = num(v.ts) ? v.ts : Date.now();
+    if (ts <= tsPos) return; // repetido (llegó por el otro servidor) o más antiguo
+    tsPos = ts;
+    ponerPosicion({ lat: v.lat, lng: v.lng, acc: num(v.acc) ? v.acc : 0, vel: num(v.vel) ? v.vel : 0, ts });
   } else if (k === "estado" && v && typeof v === "object") {
+    const ts = num(v.ts) ? v.ts : 0;
+    if (ts && ts < tsEstado) return;
+    tsEstado = ts;
     estado = { estado: String(v.estado || "pendiente"), mensaje: String(v.mensaje || "").slice(0, 200), parada: Number.isInteger(v.parada) ? v.parada : -1 };
     pintar();
   } else if (k === "rastro" && Array.isArray(v)) {
     rastro.setLatLngs(v.filter((p) => Array.isArray(p) && num(p[0]) && num(p[1])).slice(-TRANSMISION.puntosMaxRastro));
     if (ultima) rastro.addLatLng([ultima.lat, ultima.lng]); // no cortar la punta dibujada en vivo
   }
-});
+}
 </script>
 </body>
 </html>

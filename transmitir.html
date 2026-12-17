@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Transmitir (prueba) — Caravana</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
   :root { --rojo:#c62828; --verde:#2e7d32; --oro:#e0a800; }
   * { box-sizing:border-box; }
@@ -33,6 +34,9 @@
   .dato:last-child { border:0; } .dato b { text-align:right; }
   .ok { color:#69f0ae; } .mal { color:#ff8a80; } .warn { color:#ffd54f; }
   .aviso { background:#4e342e; border-radius:10px; padding:10px 12px; font-size:.85rem; line-height:1.4; margin:12px 0 0; }
+  #mini { height:240px; border-radius:10px; margin-top:10px; background:#333; }
+  .yo { width:18px; height:18px; border-radius:50%; background:#1e88e5; border:3px solid #fff; box-shadow:0 0 0 6px rgba(30,136,229,.3); }
+  .eco { font-size:26px; line-height:1; filter:drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
   .link { word-break:break-all; background:#111; padding:10px; border-radius:8px; font-size:.85rem; color:#90caf9; }
 </style>
 </head>
@@ -46,6 +50,12 @@
 </div>
 
 <div class="card">
+  <label style="margin-top:0">Tu posición (🔵 tu GPS · 🛷 lo que ve el público)</label>
+  <div id="mini"></div>
+  <p class="aviso"><b>No cambies a la pestaña del mapa en este mismo celular</b>: el iPhone pausa esta página y deja de enviar. Para ver el mapa público usa <b>otro</b> teléfono o computador.</p>
+</div>
+
+<div class="card">
   <label style="margin-top:0">Link para que otros vean dónde vas</label>
   <div class="link" id="linkMapa"></div>
   <button class="wa" id="btnWa">Enviar link por WhatsApp</button>
@@ -54,7 +64,8 @@
 
 <div class="card">
   <div class="dato"><span>Transmisión</span><b id="dTx" class="mal">Detenida</b></div>
-  <div class="dato"><span>Servidor</span><b id="dCon">Conectando…</b></div>
+  <div class="dato"><span>Servidores</span><b id="dCon">Conectando…</b></div>
+  <div class="dato"><span>Retraso hasta el público</span><b id="dLat">—</b></div>
   <div class="dato"><span>Precisión GPS</span><b id="dAcc">—</b></div>
   <div class="dato"><span>Último envío</span><b id="dUlt">—</b></div>
   <div class="dato"><span>Envíos</span><b id="dCnt">0</b></div>
@@ -83,17 +94,18 @@
   <button class="peligro" id="btnReiniciar">Reiniciar (borra recorrido y paradas)</button>
 </div>
 
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/mqtt@5.18.0/dist/mqtt.min.js"></script>
 <script type="module">
 import { PRUEBA, EVENTO, TRANSMISION } from "./config.js";
 const $ = (id) => document.getElementById(id);
 const PARADAS = EVENTO.paradas || [];
 const qs = new URLSearchParams(location.search);
-const urlBroker = qs.get("broker") || PRUEBA.broker;
+const brokers = qs.get("broker") ? qs.get("broker").split(",") : (PRUEBA.brokers || [PRUEBA.broker]);
 const T = (k) => PRUEBA.canal + "/" + k;
 
 // Link público del mapa (misma carpeta)
-const linkMapa = new URL("./", location.href).href + (qs.get("broker") ? "?broker=" + encodeURIComponent(urlBroker) : "");
+const linkMapa = new URL("./", location.href).href + (qs.get("broker") ? "?broker=" + encodeURIComponent(qs.get("broker")) : "");
 $("linkMapa").textContent = linkMapa;
 $("btnWa").onclick = () => window.open("https://wa.me/?text=" + encodeURIComponent("🎅 Prueba de la Caravana Navideña: mira dónde voy en vivo 👉 " + linkMapa), "_blank");
 $("btnCopiar").onclick = async () => { try { await navigator.clipboard.writeText(linkMapa); $("btnCopiar").textContent = "✔ Copiado"; } catch { prompt("Copia el link:", linkMapa); } setTimeout(() => $("btnCopiar").textContent = "Copiar link", 2000); };
@@ -103,17 +115,45 @@ let estado = { estado: "pendiente", parada: -1, mensaje: "" };
 let rastro = JSON.parse(localStorage.getItem("prueba-rastro") || "[]");
 let watchId = null, wakeLock = null, ultimoEnvio = 0, ultimoRastroEnvio = 0, cuenta = 0, pendiente = null;
 
-const cli = mqtt.connect(urlBroker, { clientId: "tx-" + Math.random().toString(16).slice(2, 10), reconnectPeriod: 3000, connectTimeout: 10000 });
-cli.on("connect", () => { $("dCon").textContent = "Conectado"; $("dCon").className = "ok"; cli.subscribe(T("estado")); });
-cli.on("reconnect", () => { $("dCon").textContent = "Reconectando…"; $("dCon").className = "warn"; });
-cli.on("offline", () => { $("dCon").textContent = "Sin internet"; $("dCon").className = "mal"; });
-cli.on("error", (e) => { $("dCon").textContent = "Error: " + e.message; $("dCon").className = "mal"; });
-cli.on("message", (t, m) => {
-  if (t !== T("estado")) return;
-  try { const v = JSON.parse(m.toString()); estado = { estado: String(v.estado || "pendiente"), parada: Number.isInteger(v.parada) ? v.parada : -1, mensaje: String(v.mensaje || "") }; pintarControles(); } catch {}
+// Conexión a todos los servidores a la vez
+const nombreSrv = (u) => { try { return new URL(u).hostname.replace(/^broker\./, "").split(".")[0]; } catch { return u; } };
+const clientes = brokers.map((url) => {
+  const c = mqtt.connect(url, { clientId: "tx-" + Math.random().toString(16).slice(2, 10), reconnectPeriod: 2000, connectTimeout: 8000, keepalive: 20 });
+  c.nombre = nombreSrv(url); c.lat = null;
+  c.on("connect", () => { c.subscribe([T("estado"), T("actual")]); pintarSrv(); });
+  ["reconnect", "offline", "close", "error"].forEach((ev) => c.on(ev, pintarSrv));
+  c.on("message", (t, m) => {
+    let v; try { v = JSON.parse(m.toString()); } catch { return; }
+    if (t === T("actual") && v && typeof v.ts === "number" && v.ts >= ultimoEco) {
+      // eco de nuestra propia posición: mide cuánto tarda en llegar al público
+      if (v.ts > ultimoEco) { ultimoEco = v.ts; if (mini) eco.setLatLng([v.lat, v.lng]).addTo(mini); }
+      c.lat = Date.now() - v.ts; pintarSrv();
+    } else if (t === T("estado") && v && (!v.ts || v.ts >= (estado.ts || 0))) {
+      estado = { estado: String(v.estado || "pendiente"), parada: Number.isInteger(v.parada) ? v.parada : -1, mensaje: String(v.mensaje || ""), ts: v.ts || 0 };
+      pintarControles();
+    }
+  });
+  return c;
 });
-const publicar = (k, v) => cli.publish(T(k), JSON.stringify(v), { retain: true, qos: 1 });
-const guardarEstado = (cambios) => { estado = { ...estado, ...cambios }; publicar("estado", estado); pintarControles(); };
+let ultimoEco = 0;
+function pintarSrv() {
+  const txt = clientes.map((c) => `${c.nombre} ${c.connected ? "✓" : "✗"}`).join(" · ");
+  const algun = clientes.some((c) => c.connected);
+  $("dCon").textContent = txt; $("dCon").className = algun ? (clientes.every((c) => c.connected) ? "ok" : "warn") : "mal";
+  const lats = clientes.filter((c) => c.connected && c.lat != null).map((c) => c.lat);
+  if (lats.length) { const l = Math.min(...lats) / 1000; $("dLat").textContent = l < 1 ? "menos de 1 s" : l.toFixed(1) + " s"; $("dLat").className = l < 2 ? "ok" : l < 5 ? "warn" : "mal"; }
+}
+const publicar = (k, v, qos = 1) => clientes.forEach((c) => { if (c.connected) c.publish(T(k), JSON.stringify(v), { retain: true, qos }); });
+
+// Mini mapa con tu propia posición (directo del GPS, sin pasar por internet)
+let mini = null, yo = null, eco = null;
+try {
+  mini = L.map("mini", { zoomControl: false, attributionControl: false }).setView(EVENTO.centro, 15);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(mini);
+  yo = L.marker(EVENTO.centro, { icon: L.divIcon({ className: "", html: '<div class="yo"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }) });
+  eco = L.marker(EVENTO.centro, { icon: L.divIcon({ className: "", html: '<div class="eco">🛷</div>', iconSize: [28, 28], iconAnchor: [14, 14] }), opacity: .85 });
+} catch {}
+const guardarEstado = (cambios) => { estado = { ...estado, ...cambios, ts: Date.now() }; publicar("estado", estado); pintarControles(); };
 
 // Controles
 document.querySelectorAll(".estados button").forEach((b) => b.onclick = () => guardarEstado({ estado: b.dataset.e }));
@@ -162,6 +202,7 @@ function alRecibir(pos) {
   $("dTx").textContent = "Transmitiendo"; $("dTx").className = "ok";
   if (c.accuracy > 200) return;
   pendiente = { lat: +c.latitude.toFixed(6), lng: +c.longitude.toFixed(6), acc: Math.round(c.accuracy), vel: c.speed ?? 0 };
+  if (mini) { const primera = !mini.hasLayer(yo); yo.setLatLng([pendiente.lat, pendiente.lng]).addTo(mini); if (primera) mini.setView([pendiente.lat, pendiente.lng], 17); else mini.panTo([pendiente.lat, pendiente.lng], { animate: false }); }
   if (Date.now() - ultimoEnvio >= TRANSMISION.segundosEntreEnvios * 1000) enviar();
   const sig = PARADAS[estado.parada + 1];
   if (sig && distancia(pendiente, sig) <= (EVENTO.metrosLlegada || 70)) guardarEstado({ parada: estado.parada + 1 });
@@ -169,7 +210,7 @@ function alRecibir(pos) {
 setInterval(() => { if (watchId !== null && pendiente && Date.now() - ultimoEnvio >= TRANSMISION.segundosEntreEnvios * 1000) enviar(); }, 1000);
 function enviar() {
   const p = pendiente; ultimoEnvio = Date.now();
-  publicar("actual", { ...p, ts: Date.now() });
+  publicar("actual", { ...p, ts: Date.now() }, 0);
   cuenta++; $("dCnt").textContent = cuenta; $("dUlt").textContent = new Date().toLocaleTimeString();
   const u = rastro[rastro.length - 1];
   if (!u || distancia({ lat: u[0], lng: u[1] }, p) >= TRANSMISION.metrosParaRastro) {
@@ -191,7 +232,16 @@ async function pedirWakeLock() {
     wakeLock.addEventListener("release", () => { $("dWake").textContent = "No"; $("dWake").className = "mal"; });
   } catch { $("dWake").textContent = "No disponible: desactiva el bloqueo automático"; $("dWake").className = "warn"; }
 }
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && watchId !== null) pedirWakeLock(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  clientes.forEach((c) => { if (!c.connected) c.reconnect(); });
+  if (watchId !== null) {
+    pedirWakeLock();
+    // el iPhone a veces deja el GPS dormido al volver: se reinicia
+    navigator.geolocation.clearWatch(watchId);
+    watchId = navigator.geolocation.watchPosition(alRecibir, alError, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  }
+});
 window.addEventListener("beforeunload", (e) => { if (watchId !== null) { e.preventDefault(); e.returnValue = ""; } });
 function distancia(a, b) {
   const R = 6371000, r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
