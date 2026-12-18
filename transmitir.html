@@ -10,6 +10,9 @@
   :root { --rojo:#c62828; --verde:#2e7d32; --oro:#e0a800; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:#1a1a1a; color:#fff; padding:16px; padding-top:max(16px,env(safe-area-inset-top)); }
+  .logos { display:flex; align-items:center; justify-content:center; gap:20px; background:#fff; border-radius:12px; padding:8px 12px; margin:0 0 12px; }
+  .logos img { display:block; width:auto; }
+  .logos img:first-child { height:40px; } .logos img:last-child { height:28px; }
   h1 { font-size:1.2rem; margin:0 0 4px; }
   .sub { color:#aaa; font-size:.85rem; margin:0 0 12px; }
   .card { background:#262626; border-radius:14px; padding:14px; margin-bottom:12px; }
@@ -41,6 +44,10 @@
 </style>
 </head>
 <body>
+<div class="logos">
+  <img src="img/logo-municipalidad.png" alt="Municipalidad de Cartagena" height="40">
+  <img src="img/logo-dideco.png" alt="DIDECO" height="28">
+</div>
 <h1>🛷 Transmitir mi ubicación</h1>
 <p class="sub">Versión de prueba · Caravana Navideña</p>
 
