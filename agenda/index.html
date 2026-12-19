@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agenda de actividades</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0b0b,#eef5f1);--mut:light-dark(#4a4f4c,#a9bdb2);--em:#4daeac;--emk:light-dark(#2a7f7d,#6fd0cd);--pk:light-dark(#e6e8e9,#2a2f33);--pki:light-dark(#1f2326,#e6e8e9);--ln:light-dark(#d9dedb,#1f3a2d);--card:light-dark(#fff,#0a1f16)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.05;font-weight:800}
+button,input,select{font:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header{background:var(--em);color:#04140d}
+header .wrap{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;padding-block:28px 22px}
+header h1{font-size:clamp(32px,6vw,52px)}
+header p{margin:6px 0 0;font-size:17px}
+#estado{font-size:14px;background:#04140d;color:#fff;padding:6px 12px;border-radius:999px}
+main .wrap{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:24px;padding-block:24px 48px}
+@media(max-width:820px){main .wrap{grid-template-columns:minmax(0,1fr)}}
+form{background:var(--pk);color:var(--pki);padding:20px;border-radius:6px;align-self:start;position:sticky;top:12px}
+@media(max-width:820px){form{position:static}}
+form h2{font-size:26px;margin-bottom:14px}
+label{display:block;font-weight:600;font-size:15px;margin-top:12px}
+input,select{width:100%;min-height:46px;padding:10px 12px;border:2px solid transparent;border-radius:6px;background:var(--bg);color:var(--ink);font-size:16px;margin-top:4px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--emk);outline-offset:2px}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+button{min-height:44px;padding:10px 16px;border-radius:6px;border:2px solid var(--ink);background:transparent;color:inherit;font-weight:600;cursor:pointer}
+button.pri{background:#0b0b0b;color:#fff;border-color:#0b0b0b}
+:root[data-theme=dark] button.pri{background:var(--em);color:#04140d;border-color:var(--em)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) button.pri{background:var(--em);color:#04140d;border-color:var(--em)}}
+form button{border-color:currentColor}
+#msg{min-height:1.5em;margin:10px 0 0;font-size:15px;font-weight:600}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;padding-bottom:14px;border-bottom:3px solid var(--ink)}
+.bar label{margin:0;flex:1 1 150px}
+.bar input{border-color:var(--ln)}
+.bar .exp{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 100%}
+.bar .exp span{align-self:center;font-weight:600;margin-right:4px}
+.day{margin-top:26px}
+.day h3{font-size:22px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--ln)}
+.day h3 small{font-size:15px;font-weight:400;color:var(--mut)}
+.it{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:6px 16px;padding:14px 0;border-bottom:1px solid var(--ln);align-items:start}
+.it .h{font-size:24px;font-weight:800;color:var(--emk);line-height:1.1}
+.it .a{font-size:18px;font-weight:600}
+.it .m{color:var(--mut);font-size:15px;display:flex;flex-wrap:wrap;gap:4px 18px}
+.it .m b{color:var(--ink);font-weight:600}
+.it .ac{display:flex;gap:6px}
+.it .ac button{min-height:40px;padding:6px 12px;font-size:14px;border-width:1px}
+@media(max-width:520px){.it{grid-template-columns:64px minmax(0,1fr)}.it .ac{grid-column:2}.it .h{font-size:20px}}
+.hoy h3{color:var(--emk)}
+.empty{padding:40px 0;color:var(--mut);font-size:17px}
+dialog{border:0;border-radius:6px;padding:22px;max-width:380px;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0008}
+dialog p{margin:0 0 16px;font-size:17px}
+.note{font-size:13px;color:var(--mut);margin-top:16px}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div><h1>Agenda de actividades</h1><p>Reuniones y actividades registradas, ordenadas por día y hora.</p></div>
+  <span id="estado">Conectando…</span>
+</div></header>
+
+<main><div class="wrap">
+<form id="f" autocomplete="off">
+  <h2 id="ft">Nueva actividad</h2>
+  <div class="duo">
+    <div><label for="fecha">Fecha</label><input id="fecha" type="date" required></div>
+    <div><label for="hora">Hora</label><input id="hora" type="time" required></div>
+  </div>
+  <label for="actividad">Actividad</label><input id="actividad" required placeholder="Reunión, ceremonia, visita…" maxlength="300">
+  <label for="lugar">Lugar</label><input id="lugar" required placeholder="Sala de concejo, sede vecinal…" maxlength="200">
+  <label for="solicitante">Solicitante</label><input id="solicitante" required placeholder="Persona u organización" maxlength="200">
+  <div class="btns"><button class="pri" id="guardar" type="submit">Guardar actividad</button><button type="button" id="cancelar" hidden>Cancelar edición</button></div>
+  <p id="msg" role="status"></p>
+</form>
+
+<section>
+  <div class="bar">
+    <label for="desde">Desde<input id="desde" type="date"></label>
+    <label for="hasta">Hasta<input id="hasta" type="date"></label>
+    <label for="q">Buscar<input id="q" type="search" placeholder="Actividad, lugar o solicitante"></label>
+    <div class="exp"><span>Descargar lo que se ve:</span><button type="button" data-x="pdf">PDF</button><button type="button" data-x="xlsx">Excel</button><button type="button" data-x="docx">Word</button><button type="button" id="todo">Ver todo</button></div>
+  </div>
+  <div id="lista"><p class="empty">Cargando agenda…</p></div>
+  <p class="note">Las actividades se guardan en línea, en una hoja de Google, y se ven igual desde el celular o el computador. <button type="button" id="salir" style="min-height:32px;padding:2px 10px;font-size:13px;border-width:1px">Cerrar sesión en este dispositivo</button></p>
+</section>
+</div></main>
+
+<dialog id="login"><form id="lf" method="dialog"><h2 style="font-size:24px;margin-bottom:8px">Ingresar a la agenda</h2><p style="font-size:15px">Escribe la clave de acceso. Se pide una sola vez en cada dispositivo.</p><label for="clave">Clave de acceso</label><input id="clave" type="password" required autocomplete="current-password"><p id="lmsg" style="color:#b00020;font-weight:600;min-height:1.5em;margin:8px 0 0"></p><div class="btns"><button class="pri" type="submit" id="lok">Entrar</button></div></form></dialog>
+<dialog id="dlg"><p id="dq"></p><div class="btns"><button class="pri" id="dsi">Borrar</button><button id="dno">Cancelar</button></div></dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js" defer></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const pad=n=>String(n).padStart(2,'0');
+const hoyStr=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const largo=f=>{const[y,m,d]=f.split('-').map(Number);const dt=new Date(y,m-1,d);return DIAS[dt.getDay()]+' '+d+' de '+MESES[m-1]+' de '+y};
+const corto=f=>{const[y,m,d]=f.split('-');return d+'-'+m+'-'+y};
+// URL de la aplicación web de Google Apps Script (ver INSTRUCCIONES.md)
+const API='PEGAR_AQUI_LA_URL_DE_APPS_SCRIPT';
+const KEY='agenda-actividades-clave';
+
+let items={}; // id -> {fecha,hora,actividad,lugar,solicitante,creado}
+let editId=null, clave='';
+try{clave=localStorage.getItem(KEY)||''}catch(e){}
+async function api(accion,datos={}){
+  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({accion,clave,...datos})});
+  const j=await r.json();
+  if(!j.ok){const e=new Error(j.error||'error');e.code=j.code;throw e}
+  return j;
+}
+
+$('fecha').value=hoyStr();
+$('desde').value=hoyStr();
+
+function estado(t){$('estado').textContent=t}
+function msg(t){$('msg').textContent=t;clearTimeout(msg.t);msg.t=setTimeout(()=>$('msg').textContent='',4000)}
+
+function visibles(){
+  const d=$('desde').value,h=$('hasta').value,q=$('q').value.trim().toLowerCase();
+  return Object.entries(items).map(([id,v])=>({id,...v}))
+    .filter(r=>(!d||r.fecha>=d)&&(!h||r.fecha<=h)&&(!q||[r.actividad,r.lugar,r.solicitante].join(' ').toLowerCase().includes(q)))
+    .sort((a,b)=>(a.fecha+a.hora).localeCompare(b.fecha+b.hora));
+}
+
+function render(){
+  const rs=visibles(),hoy=hoyStr();
+  if(!rs.length){$('lista').innerHTML='<p class="empty">No hay actividades en este período. Agrega una con el formulario o pulsa «Ver todo».</p>';return}
+  const g={};rs.forEach(r=>(g[r.fecha]??=[]).push(r));
+  $('lista').innerHTML=Object.keys(g).map(f=>`<div class="day${f===hoy?' hoy':''}"><h3><span>${f===hoy?'Hoy, ':''}${esc(largo(f))}</span><small>${g[f].length} ${g[f].length===1?'actividad':'actividades'}</small></h3>`+
+    g[f].map(r=>`<div class="it"><div class="h">${esc(r.hora)}</div><div><div class="a">${esc(r.actividad)}</div><div class="m"><span>Lugar: <b>${esc(r.lugar)}</b></span><span>Solicita: <b>${esc(r.solicitante)}</b></span></div></div><div class="ac"><button type="button" data-e="${esc(r.id)}">Editar</button><button type="button" data-d="${esc(r.id)}">Borrar</button></div></div>`).join('')+'</div>').join('');
+}
+
+
+function limpiar(){
+  editId=null;['actividad','lugar','solicitante','hora'].forEach(i=>$(i).value='');
+  $('ft').textContent='Nueva actividad';$('guardar').textContent='Guardar actividad';$('cancelar').hidden=true;
+}
+
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const r={fecha:$('fecha').value,hora:$('hora').value,actividad:$('actividad').value.trim(),lugar:$('lugar').value.trim(),solicitante:$('solicitante').value.trim()};
+  if(!r.fecha||!r.hora||!r.actividad||!r.lugar||!r.solicitante){msg('Completa todos los campos.');return}
+  const id=editId||(Date.now().toString(36)+Math.random().toString(36).slice(2,7));
+  r.creado=editId&&items[editId]?.creado||Date.now();
+  const era=editId;
+  $('guardar').disabled=true;
+  try{
+    await api('guardar',{id,registro:r});setTimeout(()=>cargar(true),300);
+    items[id]=r;render();
+    msg(era?'Cambios guardados.':'Actividad guardada.');
+    limpiar();
+  }catch(err){msg('No se pudo guardar: '+(err?.message||'error')+'. Intenta de nuevo.')}
+  $('guardar').disabled=false;
+});
+$('cancelar').onclick=limpiar;
+
+let porBorrar=null;
+$('lista').addEventListener('click',e=>{
+  const ed=e.target.closest('[data-e]'),de=e.target.closest('[data-d]');
+  if(ed){const r=items[ed.dataset.e];if(!r)return;editId=ed.dataset.e;
+    ['fecha','hora','actividad','lugar','solicitante'].forEach(k=>$(k).value=r[k]);
+    $('ft').textContent='Editar actividad';$('guardar').textContent='Guardar cambios';$('cancelar').hidden=false;
+    $('f').scrollIntoView({behavior:'smooth',block:'start'});$('actividad').focus({preventScroll:true});}
+  if(de){const r=items[de.dataset.d];if(!r)return;porBorrar=de.dataset.d;
+    $('dq').textContent=`¿Borrar «${r.actividad}» del ${corto(r.fecha)} a las ${r.hora}?`;$('dlg').showModal();}
+});
+$('dno').onclick=()=>$('dlg').close();
+$('dsi').onclick=async()=>{
+  const id=porBorrar;$('dlg').close();if(!id)return;
+  try{await api('borrar',{id});delete items[id];setTimeout(()=>cargar(true),300);render();if(editId===id)limpiar();msg('Actividad borrada.')}
+  catch(err){msg('No se pudo borrar: '+(err?.message||'error'))}
+};
+['desde','hasta','q'].forEach(i=>$(i).addEventListener('input',render));
+$('todo').onclick=()=>{$('desde').value='';$('hasta').value='';$('q').value='';render()};
+
+/* ---------- Exportar ---------- */
+const COLS=['Fecha','Hora','Actividad','Lugar','Solicitante'];
+const filas=rs=>rs.map(r=>[corto(r.fecha),r.hora,r.actividad,r.lugar,r.solicitante]);
+function periodo(){const d=$('desde').value,h=$('hasta').value;return d&&h?`Del ${corto(d)} al ${corto(h)}`:d?`Desde el ${corto(d)}`:h?`Hasta el ${corto(h)}`:'Todas las actividades'}
+const nombre=ext=>'Agenda de actividades '+hoyStr()+'.'+ext;
+
+async function hacerPDF(rs){
+  const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:'landscape',unit:'pt',format:'a4'});
+  doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text('Agenda de actividades',40,50);
+  doc.setFont('helvetica','normal');doc.setFontSize(11);doc.text(periodo()+' · '+rs.length+' actividades',40,70);
+  doc.autoTable({startY:86,head:[COLS],body:filas(rs),styles:{fontSize:10,cellPadding:6},headStyles:{fillColor:[77,174,172],textColor:[4,20,13]},columnStyles:{0:{cellWidth:70},1:{cellWidth:45}}});
+  return doc.output('blob');
+}
+function hacerXLSX(rs){
+  const ws=XLSX.utils.aoa_to_sheet([COLS,...filas(rs)]);
+  ws['!cols']=[{wch:12},{wch:8},{wch:45},{wch:30},{wch:30}];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Agenda');
+  return new Uint8Array(XLSX.write(wb,{bookType:'xlsx',type:'array'}));
+}
+async function hacerDOCX(rs){
+  const D=window.docx;
+  const cel=(t,h)=>new D.TableCell({children:[new D.Paragraph({children:[new D.TextRun({text:t,bold:!!h,size:20})]})],shading:h?{fill:'4DAEAC',type:D.ShadingType.CLEAR,color:'auto'}:undefined,margins:{top:60,bottom:60,left:80,right:80}});
+  const tabla=new D.Table({width:{size:100,type:D.WidthType.PERCENTAGE},rows:[new D.TableRow({tableHeader:true,children:COLS.map(c=>cel(c,1))}),...filas(rs).map(f=>new D.TableRow({children:f.map(c=>cel(c))}))]});
+  const doc=new D.Document({sections:[{properties:{page:{size:{orientation:D.PageOrientation.LANDSCAPE}}},children:[
+    new D.Paragraph({heading:D.HeadingLevel.HEADING_1,children:[new D.TextRun({text:'Agenda de actividades',bold:true})]}),
+    new D.Paragraph({children:[new D.TextRun(periodo()+' · '+rs.length+' actividades')],spacing:{after:200}}),tabla]}]});
+  return D.Packer.toBlob(doc);
+}
+document.querySelector('.exp').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-x]');if(!b)return;
+  const x=b.dataset.x,rs=visibles();
+  if(!rs.length){msg('No hay actividades que descargar con estos filtros.');return}
+  const libs={pdf:()=>window.jspdf?.jsPDF,xlsx:()=>window.XLSX,docx:()=>window.docx};
+  if(!libs[x]()){msg('Cargando herramientas de descarga, intenta en unos segundos.');return}
+  try{
+    const data=x==='pdf'?await hacerPDF(rs):x==='xlsx'?hacerXLSX(rs):await hacerDOCX(rs);
+    const blob=data instanceof Blob?data:new Blob([data]);
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nombre(x);
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+    msg('Archivo descargado.');
+  }catch(err){msg('No se pudo descargar: '+(err?.message||'error'))}
+});
+
+/* ---------- Datos en línea ---------- */
+let cargando=false;
+async function cargar(silencio){
+  if(!clave){pedirClave();return}
+  if(cargando)return;cargando=true;
+  if(!silencio)estado('Cargando…');
+  try{
+    const j=await api('listar');
+    const n={};j.registros.forEach(r=>{const{id,...v}=r;n[id]=v});items=n;
+    if(!$('f').contains(document.activeElement)||!silencio)render();
+    estado('Guardado en línea · '+j.registros.length+' registros');
+  }catch(err){
+    if(err.code==='clave'){clave='';try{localStorage.removeItem(KEY)}catch(e){}pedirClave('La clave no es correcta.')}
+    else{estado('Sin conexión');if(!silencio)$('lista').innerHTML='<p class="empty">No se pudo cargar la agenda. Revisa tu conexión a internet y recarga la página.</p>'}
+  }
+  cargando=false;
+}
+function pedirClave(t){$('lmsg').textContent=t||'';$('clave').value='';if(!$('login').open)$('login').showModal();estado('Sin sesión')}
+$('lf').addEventListener('submit',async e=>{
+  e.preventDefault();const c=$('clave').value.trim();if(!c)return;
+  clave=c;$('lok').disabled=true;$('lmsg').textContent='Verificando…';
+  try{await api('listar');try{localStorage.setItem(KEY,clave)}catch(e){}$('login').close();await cargar()}
+  catch(err){clave='';$('lmsg').textContent=err.code==='clave'?'La clave no es correcta.':'No se pudo conectar. Revisa tu internet.'}
+  $('lok').disabled=false;
+});
+$('login').addEventListener('cancel',e=>e.preventDefault());
+$('salir').onclick=()=>{clave='';items={};try{localStorage.removeItem(KEY)}catch(e){}render();pedirClave()};
+cargar();
+setInterval(()=>{if(clave&&!document.hidden)cargar(true)},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&clave)cargar(true)});
+}
+</script>
+</body>
+</html>
