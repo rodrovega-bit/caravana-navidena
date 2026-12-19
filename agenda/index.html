@@ -381,6 +381,7 @@ document.querySelector('.exp').addEventListener('click',async e=>{
 /* ---------- Datos en línea ---------- */
 let cargando=false;
 async function cargar(silencio){
+  if(API.includes('PEGAR_AQUI')){estado('Falta conectar con Google Sheets');$('lista').innerHTML='<p class="empty">La agenda todavía no está conectada a Google Sheets. Sigue los pasos de INSTRUCCIONES.md y pega la URL de Apps Script en el archivo index.html.</p>';return}
   if(!clave){pedirClave();return}
   if(cargando)return;cargando=true;
   if(!silencio)estado('Cargando…');
