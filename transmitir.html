@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>Transmitir (prueba) — Caravana</title>
+<title>Transmitir — Caravana Navideña</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
   :root { --rojo:#c62828; --verde:#2e7d32; --oro:#e0a800; }
@@ -49,7 +49,7 @@
   <img src="img/logo-dideco.png" alt="DIDECO" height="28">
 </div>
 <h1>🛷 Transmitir mi ubicación</h1>
-<p class="sub">Versión de prueba · Caravana Navideña</p>
+<p class="sub">Caravana Navideña · Comuna de Cartagena</p>
 
 <div class="card">
   <button class="go" id="btnTx">▶ Iniciar transmisión</button>
@@ -115,7 +115,7 @@ const T = (k) => PRUEBA.canal + "/" + k;
 // Link público del mapa (misma carpeta)
 const linkMapa = new URL("./", location.href).href + (qs.get("broker") ? "?broker=" + encodeURIComponent(qs.get("broker")) : "");
 $("linkMapa").textContent = linkMapa;
-$("btnWa").onclick = () => window.open("https://wa.me/?text=" + encodeURIComponent("🎅 Prueba de la Caravana Navideña: mira dónde voy en vivo 👉 " + linkMapa), "_blank");
+$("btnWa").onclick = () => window.open("https://wa.me/?text=" + encodeURIComponent("🎅 Caravana Navideña de Cartagena: mira en vivo dónde va el Viejito Pascuero 👉 " + linkMapa), "_blank");
 $("btnCopiar").onclick = async () => { try { await navigator.clipboard.writeText(linkMapa); $("btnCopiar").textContent = "✔ Copiado"; } catch { prompt("Copia el link:", linkMapa); } setTimeout(() => $("btnCopiar").textContent = "Copiar link", 2000); };
 
 // Estado local (se recupera del servidor al conectar)
