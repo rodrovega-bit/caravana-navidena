@@ -176,15 +176,17 @@ $("btnWa").href = "https://wa.me/?text=" + encodeURIComponent(`🎅 ${EVENTO.tit
 document.getElementById("asa").addEventListener("click", () => document.getElementById("hoja").classList.toggle("min"));
 if (window.innerHeight < 680) document.getElementById("hoja").classList.add("min"); // pantallas chicas: más espacio para el mapa
 function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+const OFF = (PARADAS[0] && PARADAS[0].partida) ? 1 : 0; // si hay punto de partida, la 1ª parada es la siguiente
+const numP = (i) => PARADAS[i].final ? "⭐" : PARADAS[i].partida ? "🚩" : String(i + 1 - OFF);
 const ordinal = (i) => ["1er", "2do", "3er", "4to", "5to", "6to", "7mo", "8vo", "9no", "10mo"][i] || `${i + 1}º`;
 
 // ---------- Barra de progreso ----------
 PARADAS.forEach((p, i) => {
   const d = document.createElement("div");
-  d.className = "paso" + (p.final ? " final" : "");
+  d.className = "paso" + (p.final || p.partida ? " final" : "");
   const b = document.createElement("div");
   b.className = "bola"; b.style.background = p.color || "#c62828";
-  b.textContent = p.final ? "⭐" : String(i + 1);
+  b.textContent = numP(i);
   const s = document.createElement("small"); s.textContent = p.corto || p.nombre;
   d.append(b, s); $("progreso").append(d);
 });
@@ -195,11 +197,18 @@ L.control.zoom({ position: "topright" }).addTo(mapa);
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap", className: "fondo-suave" }).addTo(mapa);
 
 PARADAS.forEach((p, i) => {
-  const html = p.final ? '<div class="mk estrella">⭐</div>' : `<div class="mk" style="background:${esc(p.color || "#c62828")}">${i + 1}</div>`;
-  L.marker([p.lat, p.lng], { icon: L.divIcon({ className: "", html, iconSize: [28, 28], iconAnchor: [14, 14] }) })
-    .addTo(mapa).bindPopup(`<b>${p.final ? "Gran cierre" : ordinal(i) + " punto"}</b><br>${esc(p.nombre)}`);
+  const html = (p.final || p.partida) ? `<div class="mk estrella">${numP(i)}</div>` : `<div class="mk" style="background:${esc(p.color || "#c62828")}">${numP(i)}</div>`;
+  L.marker([p.lat, p.lng], { icon: L.divIcon({ className: "", html, iconSize: [28, 28], iconAnchor: p.partida ? [5, 27] : [14, 14] }) })
+    .addTo(mapa).bindPopup(`<b>${p.final ? "Gran cierre" : p.partida ? "Punto de partida" : ordinal(i - OFF) + " punto"}</b><br>${esc(p.nombre)}`);
 });
-if (PARADAS.length > 1) mapa.fitBounds(PARADAS.map((p) => [p.lat, p.lng]), { padding: [30, 30], animate: false });
+function encuadrarParadas() {
+  if (PARADAS.length < 2) return;
+  const arriba = document.querySelector(".arriba").getBoundingClientRect().bottom;
+  const hoja = document.getElementById("hoja");
+  const abajo = window.innerWidth >= 700 ? 0 : hoja.getBoundingClientRect().height;
+  mapa.fitBounds(PARADAS.map((p) => [p.lat, p.lng]), { paddingTopLeft: [30, arriba + 20], paddingBottomRight: [30, abajo + 20], animate: false });
+}
+encuadrarParadas();
 
 const CARA_SANTA = '<svg viewBox="0 0 60 60" width="54" height="54" aria-hidden="true"><rect width="60" height="60" fill="#1f6f43"/><ellipse cx="30" cy="32" rx="13" ry="12" fill="#f6c9a8"/><circle cx="25" cy="31" r="1.7" fill="#222"/><circle cx="35" cy="31" r="1.7" fill="#222"/><circle cx="21" cy="35.5" r="2.4" fill="#ef9a9a"/><circle cx="39" cy="35.5" r="2.4" fill="#ef9a9a"/><path d="M15 34 Q15 57 30 59 Q45 57 45 34 Q40 43 30 42 Q20 43 15 34 Z" fill="#fff"/><path d="M21 40 Q26 35.5 30 38.5 Q34 35.5 39 40 Q34 43 30 41 Q26 43 21 40 Z" fill="#f1f1f1"/><circle cx="30" cy="36.5" r="2.4" fill="#e57373"/><path d="M13 24 Q17 5 34 5 Q47 6 52 18 L45 15 Q43 21 47 24 Z" fill="#d32f2f"/><rect x="11" y="21" width="38" height="7.5" rx="3.75" fill="#fff"/><circle cx="51" cy="19" r="4.2" fill="#fff"/></svg>';
 let haciaIzq = false, iconoActual = "";
@@ -374,16 +383,16 @@ function pintar() {
   });
 
   // Tarjeta principal (como en el video)
-  const num = (i) => PARADAS[i].final ? "⭐" : String(i + 1);
+  const num = numP;
   if (e === "fin") {
     const f = PARADAS[PARADAS.length - 1] || { nombre: "¡Gracias!" };
     tarjeta({ etq: "Gran cierre", nombre: f.nombre, color: f.color, num: "⭐", frase: "¡Gracias por acompañarnos! ¡Feliz Navidad!" });
   } else if (e === "pendiente" && actual < 0) {
     const p = PARADAS[0];
-    tarjeta(p ? { etq: "Punto de partida", nombre: p.nombre, color: p.color, num: "1", frase: "La caravana aún no sale · " + (p.frase || "") } : { etq: "Caravana", nombre: "Pronto comenzamos", num: "🎄" });
+    tarjeta(p ? { etq: "Punto de partida", nombre: p.nombre, color: p.color, num: num(0), frase: "La caravana aún no sale · " + (p.frase || "") } : { etq: "Caravana", nombre: "Pronto comenzamos", num: "🎄" });
   } else if (actual >= 0 && (e === "pausa" || e === "pendiente")) {
     const p = PARADAS[actual];
-    tarjeta({ etq: p.final ? "Gran cierre" : ordinal(actual) + " punto · estamos aquí", nombre: p.nombre, color: p.color, num: num(actual), frase: p.frase });
+    tarjeta({ etq: p.final ? "Gran cierre" : p.partida ? "Punto de partida · estamos aquí" : ordinal(actual - OFF) + " punto · estamos aquí", nombre: p.nombre, color: p.color, num: num(actual), frase: p.frase });
   } else {
     const sig = Math.min(actual + 1, PARADAS.length - 1);
     const p = PARADAS[sig];
@@ -436,7 +445,7 @@ pintar();
 setInterval(pintar, 1000);
 
 // Si se publica una versión nueva, el mapa se recarga solo (evita que alguien se quede con una versión antigua)
-const VERSION_PAGINA = "2026-12-18-1";
+const VERSION_PAGINA = "2026-12-21-1";
 async function revisarVersion() {
   try {
     const r = await fetch("./version.txt?t=" + Date.now(), { cache: "no-store" });

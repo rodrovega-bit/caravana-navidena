@@ -168,7 +168,7 @@ document.querySelectorAll(".estados button").forEach((b) => b.onclick = () => gu
 $("btnMsg").onclick = () => { guardarEstado({ mensaje: $("msg").value.trim() }); $("btnMsg").textContent = "✔ Publicado"; setTimeout(() => $("btnMsg").textContent = "Publicar mensaje", 2000); };
 PARADAS.forEach((p, i) => {
   const b = document.createElement("button"); b.dataset.i = i;
-  const c = document.createElement("i"); c.style.background = p.color || "#c62828"; c.textContent = p.final ? "⭐" : String(i + 1);
+  const c = document.createElement("i"); c.style.background = p.color || "#c62828"; c.textContent = p.final ? "⭐" : p.partida ? "🚩" : String(i + (PARADAS[0] && PARADAS[0].partida ? 0 : 1));
   b.append(c, document.createTextNode(p.nombre));
   b.onclick = () => guardarEstado({ parada: i });
   $("paradas").append(b);

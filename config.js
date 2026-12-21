@@ -21,23 +21,25 @@ export const EVENTO = {
   subtitulo: "¡El Viejito Pascuero y sus duendes recorren nuestra comuna!",
   organiza: "Municipalidad de Cartagena · DIDECO",
   // Centro inicial del mapa [latitud, longitud] y zoom
-  centro: [-33.5370, -71.6010],
+  centro: [-33.5390, -71.6020],
   zoom: 14,
   // Paradas en orden. "via" = calle por la que se llega desde la parada anterior.
   // "frase" = texto que se muestra al llegar.
   // ⚠️ REVISAR lat/lng: clic derecho en Google Maps sobre el lugar exacto → copiar coordenadas.
   paradas: [
-    { nombre: "Plaza de Costa Azul",                 corto: "Costa Azul",    color: "#d32f2f", frase: "Punto de encuentro · ¡Aquí comienza la magia!", via: "",
+    { nombre: "Frontis Municipalidad de Cartagena",   corto: "Partida",       color: "#c62828", frase: "¡Aquí parte la caravana!", via: "", partida: true,
+      lat: -33.54721, lng: -71.60380 },  // ✅ OSM: Ilustre Municipalidad de Cartagena (Mariano Casanova 268)
+    { nombre: "Av. La Playa con Costanera del Mar",   corto: "La Playa",      color: "#d32f2f", frase: "¡Ya viene el Viejito Pascuero!",                  via: "Av. Costanera del Mar",
+      lat: -33.52043, lng: -71.60703 },  // ✅ OSM: cruce Av. La Playa / Av. Costanera del Mar
+    { nombre: "Plaza de Costa Azul",                  corto: "Costa Azul",    color: "#2e7d32", frase: "¡Aquí comienza la magia!",                         via: "Av. Costanera del Mar",
       lat: -33.52137, lng: -71.60530 },  // ✅ OSM: Plaza Costa Azul
-    { nombre: "Copa de Agua San Sebastián",          corto: "Copa de Agua",  color: "#2e7d32", frase: "¡Ya llegó la alegría a San Sebastián!",           via: "Av. de La Playa",
-      lat: -33.52700, lng: -71.59735 },  // ⚠️ aprox.: centro de San Sebastián, confirmar ubicación de la copa de agua
-    { nombre: "Multicancha Población José Arellano", corto: "J. Arellano",   color: "#ef8f00", frase: "¡Prepara tu mejor sonrisa navideña!",              via: "Av. El Peral (G-986)",
-      lat: -33.53847, lng: -71.59972 },  // ⚠️ aprox.: calle José Arellano, confirmar la multicancha
-    { nombre: "Costado Cancha Puerto Nuevo",         corto: "Puerto Nuevo",  color: "#1e63c9", frase: "¡Saluda a los duendes!",                           via: "La Marina y Rivera",
-      lat: -33.55227, lng: -71.61899 },  // ⚠️ aprox.: Villa Puerto Nuevo, confirmar la cancha
-    { nombre: "Capellanía",                          corto: "Capellanía",    color: "#7b3fbf", frase: "¡Que suenen las campanas!",                        via: "Nieto de Gallardo y Av. Cartagena",
-      lat: -33.54287, lng: -71.58120 },  // ⚠️ aprox.: calle La Capellanía, confirmar punto exacto
-    { nombre: "Plaza de Cartagena",                  corto: "Plaza",         color: "#e0a800", frase: "¡Celebremos juntos la Navidad!",                   via: "Av. Padre Santiago Loveluck y Av. Cartagena",
+    { nombre: "Sector Copa de Agua",                  corto: "Copa Agua",     color: "#ef8f00", frase: "¡Ya llegó la alegría a San Sebastián!",           via: "",
+      lat: -33.52700, lng: -71.59735 },  // ⚠️ aprox.: confirmar ubicación de la copa de agua
+    { nombre: "Cancha José Arellano",                 corto: "J. Arellano",   color: "#1e63c9", frase: "¡Prepara tu mejor sonrisa navideña!",              via: "Av. El Peral (G-986)",
+      lat: -33.53847, lng: -71.59972 },  // ⚠️ aprox.: calle José Arellano, confirmar la cancha
+    { nombre: "Plaza Bárbara Délano · Villa Internacional de los Poetas", corto: "Los Poetas", color: "#7b3fbf", frase: "¡Saluda a los duendes!",        via: "",
+      lat: -33.55790, lng: -71.60690 },  // ⚠️ aprox.: Villa Los Poetas (calle Luis E. Délano), confirmar la plaza
+    { nombre: "Plaza de Cartagena",                   corto: "Plaza",         color: "#e0a800", frase: "¡Celebremos juntos la Navidad!",                   via: "",
       lat: -33.54684, lng: -71.60317, final: true },  // ✅ OSM: Plaza Cartagena
   ],
   // Al estar a menos de estos metros de la siguiente parada, se marca como "llegamos"
