@@ -29,8 +29,6 @@ export const EVENTO = {
   paradas: [
     { nombre: "Cajón de la Magdalena",  corto: "Partida",      color: "#c62828", frase: "¡Bienvenidos al Cajón de la Magdalena! · 19:30 horas", via: "", partida: true,
       lat: -33.49852, lng: -71.37803 },  // OSM: localidad Cajón de la Magdalena (punto aprox. del caserío)
-    { nombre: "Quillaycillo",           corto: "Quillaycillo", color: "#2e7d32", frase: "¡Ya viene el Viejito Pascuero!",          via: "",
-      lat: -33.49665, lng: -71.50540 },  // OSM: localidad Quillaicillo (punto aprox.)
     { nombre: "El Turco",               corto: "El Turco",     color: "#ef8f00", frase: "¡Bienvenidos a El Turco!",                via: "",
       lat: -33.54676, lng: -71.47699 },  // OSM: localidad El Turco (junto a Escuela San Francisco)
     { nombre: "Lo Zárate",              corto: "Lo Zárate",    color: "#1e63c9", frase: "¡Prepara tu mejor sonrisa navideña!",     via: "",
