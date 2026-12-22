@@ -21,21 +21,13 @@ export const EVENTO = {
   subtitulo: "¡La magia de la Navidad recorre nuestra comuna de Campo a Mar! · 21 de diciembre, 19:30 horas",
   organiza: "Municipalidad de Cartagena · DIDECO",
   // Centro inicial del mapa [latitud, longitud] y zoom
-  centro: [-33.5200, -71.4600],
-  zoom: 12,
+  centro: [-33.5250, -71.4900],
+  zoom: 13,
   // Paradas en orden. "via" = calle por la que se llega desde la parada anterior.
   // "frase" = texto que se muestra al llegar.
   // ⚠️ REVISAR lat/lng: clic derecho en Google Maps sobre el lugar exacto → copiar coordenadas.
-  paradas: [
-    { nombre: "Cajón de la Magdalena",  corto: "Partida",      color: "#c62828", frase: "¡Bienvenidos al Cajón de la Magdalena! · 19:30 horas", via: "", partida: true,
-      lat: -33.49852, lng: -71.37803 },  // OSM: localidad Cajón de la Magdalena (punto aprox. del caserío)
-    { nombre: "El Turco",               corto: "El Turco",     color: "#ef8f00", frase: "¡Bienvenidos a El Turco!",                via: "",
-      lat: -33.54676, lng: -71.47699 },  // OSM: localidad El Turco (junto a Escuela San Francisco)
-    { nombre: "Lo Zárate",              corto: "Lo Zárate",    color: "#1e63c9", frase: "¡Prepara tu mejor sonrisa navideña!",     via: "",
-      lat: -33.52923, lng: -71.52089 },  // OSM: localidad Lo Zárate (punto aprox.)
-    { nombre: "Plaza Lo Abarca",        corto: "Lo Abarca",    color: "#e0a800", frase: "¡Celebremos juntos la Navidad!",          via: "", final: true,
-      lat: -33.52085, lng: -71.54212 },  // ✅ OSM: Plaza Lo Abarca
-  ],
+  // Sin paradas: el mapa muestra solo el recorrido de la caravana.
+  paradas: [],
   // Al estar a menos de estos metros de la siguiente parada, se marca como "llegamos"
   metrosLlegada: 70,
   // Si la camioneta no envía posición en este tiempo, se muestra "señal perdida"

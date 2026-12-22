@@ -190,6 +190,7 @@ PARADAS.forEach((p, i) => {
   d.append(b, s); $("progreso").append(d);
 });
 
+if (!PARADAS.length) $("progreso").style.display = "none";
 // ---------- Mapa ----------
 const mapa = L.map("mapa", { zoomControl: false }).setView(EVENTO.centro, EVENTO.zoom);
 L.control.zoom({ position: "topright" }).addTo(mapa);
@@ -383,7 +384,12 @@ function pintar() {
 
   // Tarjeta principal (como en el video)
   const num = numP;
-  if (e === "fin") {
+  if (!PARADAS.length) {
+    // Sin paradas: solo se muestra el recorrido de la caravana
+    if (e === "fin") tarjeta({ etq: EVENTO.titulo, nombre: "Recorrido finalizado", color: "#1f8a4c", num: "⭐", frase: "¡Gracias por acompañarnos! ¡Feliz Navidad!" });
+    else if (e === "pausa") tarjeta({ etq: EVENTO.titulo, nombre: "La caravana está detenida", color: "#1f8a4c", num: "🎄", frase: "¡Sal a saludar al Viejito Pascuero!" });
+    else tarjeta({ etq: EVENTO.titulo, nombre: ultima ? "Recorriendo la comuna" : "Pronto comenzamos", color: "#1f8a4c", num: "🎄", frase: "Sigue en el mapa el recorrido del Viejito Pascuero." });
+  } else if (e === "fin") {
     const f = PARADAS[PARADAS.length - 1] || { nombre: "¡Gracias!" };
     tarjeta({ etq: "Gran cierre", nombre: f.nombre, color: f.color, num: "⭐", frase: "¡Gracias por acompañarnos! ¡Feliz Navidad!" });
   } else if (e === "pendiente" && actual < 0) {
@@ -444,7 +450,7 @@ pintar();
 setInterval(pintar, 1000);
 
 // Si se publica una versión nueva, el mapa se recarga solo (evita que alguien se quede con una versión antigua)
-const VERSION_PAGINA = "2026-12-22-1";
+const VERSION_PAGINA = "2026-12-22-2";
 async function revisarVersion() {
   try {
     const r = await fetch("./version.txt?t=" + Date.now(), { cache: "no-store" });
