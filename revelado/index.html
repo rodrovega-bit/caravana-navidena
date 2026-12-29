@@ -22,7 +22,7 @@ button:disabled{opacity:.45;cursor:default}
 .main:hover{background:#ff7564}
 .btn{display:inline-flex;align-items:center}
 header{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:10px 16px}
-h1{font-size:20px;line-height:1.1;font-weight:700;margin:0 auto 0 0}
+h1{font-size:20px;line-height:1.1;font-weight:700;margin:0}.ttl{margin-right:auto}.ttl small{display:block;margin-top:3px;font-size:13px;line-height:1.2;color:var(--dim)}
 .sw{display:inline-flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
 .sw input{appearance:none;width:46px;height:26px;border-radius:13px;background:#5a5a5a;position:relative;margin:0;flex:none;cursor:pointer}
 .sw input::after{content:"";position:absolute;inset:3px auto auto 3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:translate .15s}
@@ -69,11 +69,11 @@ body.drag::after{content:"Suelta las fotos";position:fixed;inset:10px;display:gr
 #prog{height:4px;background:var(--red);width:0;position:fixed;top:0;left:0;z-index:7}
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}footer{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
 .dlg{position:fixed;inset:0;z-index:10;background:#000c;display:grid;place-items:center;padding:20px}.dlg>div{background:var(--bg);border-radius:12px;padding:22px;width:min(100%,380px);display:grid;gap:12px}.dlg h2,.dlg p{margin:0}.dlg h2{font-size:22px}.dlg p{color:var(--dim)}
-@media(max-width:680px){body{height:auto;min-height:100%;overflow:auto;grid-template-rows:auto auto auto}#work{display:flex;flex-direction:column}#stage{height:56vh}aside{border:0;overflow:visible}footer{position:sticky;bottom:0;z-index:5}#empty{min-height:calc(100vh - 130px)}h1{flex-basis:100%}}
+@media(max-width:680px){body{height:auto;min-height:100%;overflow:auto;grid-template-rows:auto auto auto}#work{display:flex;flex-direction:column}#stage{height:50vh}aside{border:0;overflow:visible}footer{position:sticky;bottom:0;z-index:5}#empty{min-height:calc(100vh - 130px)}.ttl{flex-basis:100%}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <header>
-  <h1>Revelado automático</h1>
+  <div class="ttl"><h1>Revelado automático</h1><small>Derechos aplicación Rodrigo Vega</small></div>
   <label class="sw"><input type="checkbox" id="focusAll" role="switch"> Enfoque en todas</label>
   <label class="btn" for="pick" id="addBtn" hidden>Agregar fotos</label>
   <button id="wipe" hidden>Borrar todo</button>
