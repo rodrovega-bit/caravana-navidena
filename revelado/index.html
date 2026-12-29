@@ -68,7 +68,7 @@ body.drag::after{content:"Suelta las fotos";position:fixed;inset:10px;display:gr
 #msg{position:fixed;left:50%;bottom:112px;translate:-50%;background:#fff;color:#111;padding:10px 16px;border-radius:6px;max-width:min(92vw,560px);z-index:8;font-size:15px}
 #prog{height:4px;background:var(--red);width:0;position:fixed;top:0;left:0;z-index:7}
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}footer{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
-#ready{position:fixed;inset:0;z-index:10;background:#000c;display:grid;place-items:center;padding:20px}#ready>div{background:var(--bg);border-radius:12px;padding:22px;width:min(100%,380px);display:grid;gap:12px}#ready h2,#ready p{margin:0}#ready h2{font-size:22px}#ready p{color:var(--dim)}
+.dlg{position:fixed;inset:0;z-index:10;background:#000c;display:grid;place-items:center;padding:20px}.dlg>div{background:var(--bg);border-radius:12px;padding:22px;width:min(100%,380px);display:grid;gap:12px}.dlg h2,.dlg p{margin:0}.dlg h2{font-size:22px}.dlg p{color:var(--dim)}
 @media(max-width:680px){body{height:auto;min-height:100%;overflow:auto;grid-template-rows:auto auto auto}#work{display:flex;flex-direction:column}#stage{height:56vh}aside{border:0;overflow:visible}footer{position:sticky;bottom:0;z-index:5}#empty{min-height:calc(100vh - 130px)}h1{flex-basis:100%}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
@@ -76,6 +76,7 @@ body{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area
   <h1>Revelado automático</h1>
   <label class="sw"><input type="checkbox" id="focusAll" role="switch"> Enfoque en todas</label>
   <label class="btn" for="pick" id="addBtn" hidden>Agregar fotos</label>
+  <button id="wipe" hidden>Borrar todo</button>
   <select id="size" aria-label="Tamaño de salida" hidden><option value="0">Tamaño original</option><option value="4096">4096 px, lado largo</option><option value="2048">2048 px, lado largo</option></select>
   <button class="main" id="all" hidden>Descargar todas</button>
   <input type="file" id="pick" multiple accept="image/*" style="position:fixed;opacity:0;width:1px;height:1px;pointer-events:none">
@@ -118,7 +119,8 @@ body{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area
   </aside>
 </section>
 <footer id="strip" hidden aria-label="Fotos"></footer>
-<div id="ready" role="dialog" aria-modal="true" aria-labelledby="readyT" hidden><div><h2 id="readyT"></h2><p>Toca Guardar y elige «Guardar imagen» para dejarlas en Fotos.</p><button class="main" id="share">Guardar</button><button id="shareX">Cerrar</button></div></div>
+<div id="ready" class="dlg" role="dialog" aria-modal="true" aria-labelledby="readyT" hidden><div><h2 id="readyT"></h2><p>Toca Guardar y elige «Guardar imagen» para dejarlas en Fotos.</p><button class="main" id="share">Guardar</button><button id="shareX">Cerrar</button></div></div>
+<div id="ask" class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="askT" aria-describedby="askP" hidden><div><h2 id="askT">¿Borrar todo?</h2><p id="askP"></p><button class="main" id="yes">Borrar todo</button><button id="no">Cancelar</button></div></div>
 <div id="prog"></div><div id="msg" role="status" hidden></div>
 
 <script type="text/plain" id="engine">
@@ -303,7 +305,7 @@ const CT=Uint32Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88
 const crc=u=>{let c=~0;for(let i=0;i<u.length;i++)c=CT[(c^u[i])&255]^c>>>8;return ~c>>>0};
 
 const jobs=[];let on=false;
-onmessage=e=>{const m=e.data;if(m.t==='view')for(let i=jobs.length;i--;)if(jobs[i].t==='view')jobs.splice(i,1);
+onmessage=e=>{const m=e.data;if(m.t==='clear'){jobs.length=0;if(!on){cache.b?.close();cache={f:null,b:null}}return}if(m.t==='view')for(let i=jobs.length;i--;)if(jobs[i].t==='view')jobs.splice(i,1);
   m.t==='view'?jobs.unshift(m):jobs.push(m);run()};
 async function run(){if(on)return;on=true;while(jobs.length){const m=jobs.shift();try{await HANDLE[m.t](m)}catch(err){postMessage({t:'err',of:m.t,id:m.id,msg:String(err?.message||err)})}await new Promise(r=>setTimeout(r))}on=false}
 const HANDLE={
@@ -348,7 +350,7 @@ function add(files){
   else if(bad)say(`${bad} archivo(s) no son fotos y se omitieron.`);
   layout();
 }
-function layout(){const has=photos.length>0;$('empty').hidden=has;for(const i of ['work','strip','addBtn','all','size'])$(i).hidden=!has;count()}
+function layout(){const has=photos.length>0;$('empty').hidden=has;for(const i of ['work','strip','addBtn','wipe','all','size'])$(i).hidden=!has;count()}
 function count(){const r=photos.filter(p=>p.an).length,n=photos.length;if(busyOut)return;$('all').textContent=r<n?`Analizando ${r} de ${n}`:n===1?'Descargar foto':`Descargar las ${n}`;$('all').disabled=r<n||!n}
 function select(p){cur=p;zoom=null;for(const q of photos)q.el.setAttribute('aria-current',q===p);p.el.scrollIntoView({block:'nearest',inline:'nearest'});panel();view()}
 function panel(){
@@ -395,6 +397,11 @@ $('size').onchange=e=>{opt.size=e.target.value;save()};
 $('undo').onclick=()=>{const p=cur,h=p.hist.pop();if(h){[p.d,p.focus]=JSON.parse(h);mark(p);panel();view()}};
 $('reset').onclick=()=>{const p=cur;snap(p);p.d={};p.focus=null;mark(p);panel();view()};
 $('copy').onclick=()=>{for(const p of photos)if(p!==cur){snap(p);p.d={...cur.d};mark(p)}say('Tus cambios se sumaron al ajuste automático de cada foto.')};
+const closeAsk=()=>{$('ask').hidden=true;$('wipe').focus()};
+$('wipe').onclick=()=>{const n=photos.length;$('askP').textContent=`Se ${n===1?'quitará la foto':`quitarán las ${n} fotos`} de esta app y volverás al inicio. Los cambios que no hayas descargado se pierden. Tus fotos originales no se tocan.`;$('ask').hidden=false;$('no').focus()};
+$('no').onclick=closeAsk;$('ask').onclick=e=>{if(e.target===$('ask'))closeAsk()};
+$('ask').onkeydown=e=>{if(e.key==='Escape')closeAsk();if(e.key==='Tab'){e.preventDefault();$(document.activeElement.id==='no'?'yes':'no').focus()}};
+$('yes').onclick=()=>{photos.length=0;cur=null;zoom=null;seq++;split=.5;queue=[];clearTimeout(bt);$('busy').hidden=$('msg').hidden=$('ask').hidden=true;$('strip').replaceChildren();for(const i of ['a','b'])$(i).width=$(i).height=1;for(const w of [wv,wx])w.postMessage({t:'clear'});layout();scrollTo(0,0)};
 $('del').onclick=()=>drop(cur);
 if(ios)$('pick').accept='image/jpeg,image/png,image/webp';
 $('pick').onchange=e=>{add(e.target.files);e.target.value=''};
@@ -442,7 +449,7 @@ const showReady=()=>{const n=Math.min(LOT,queue.length);$('ready').hidden=!queue
 $('share').onclick=async()=>{const lot=queue.slice(0,LOT);try{await navigator.share({files:lot.map(f=>new File([f.blob],f.name,{type:f.blob.type}))});queue=queue.slice(LOT);showReady()}catch(e){if(e.name!=='AbortError')say('No se pudo abrir el menú para guardar. Toca Guardar otra vez.')}};
 $('shareX').onclick=()=>{queue=[];showReady()};
 async function out(list,btn){
-  if(busyOut||!list.length)return;busyOut=true;$('all').disabled=$('one').disabled=true;const used=new Set,packs=[[]],fail=[];let size=0,red=0,ok=true;
+  if(busyOut||!list.length)return;busyOut=true;$('all').disabled=$('one').disabled=$('wipe').disabled=$('del').disabled=true;const used=new Set,packs=[[]],fail=[];let size=0,red=0,ok=true;
   try{
     for(let i=0;i<list.length;i++){$('all').textContent=`Procesando ${i+1} de ${list.length}`;
       try{const r=await render(list[i],v=>$('prog').style.width=(i+v)/list.length*100+'%');if(r.reduced)red++;
@@ -453,7 +460,7 @@ async function out(list,btn){
     const n=full.flat().length;
     say(fail.length?`Listas ${n}. No se pudieron procesar: ${fail.join(', ')}.`:!ok?'Descarga cancelada. Vuelve a pulsar Descargar cuando quieras.':(n===1?'Foto lista.':`${n} fotos listas.`)+(red?' Este dispositivo limita el tamaño: algunas salieron a unos 16 megapíxeles.':''),9000);
   }catch(e){say(e.message,9000)}
-  busyOut=false;$('prog').style.width=0;$('one').disabled=false;count();
+  busyOut=false;$('prog').style.width=0;$('one').disabled=$('wipe').disabled=$('del').disabled=false;count();
 }
 $('all').onclick=()=>out(photos.filter(p=>p.an));
 $('one').onclick=()=>out(cur?.an?[cur]:[]);
