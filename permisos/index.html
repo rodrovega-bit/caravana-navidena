@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Permisos de Verano</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Permisos">
+<meta name="theme-color" content="#0b5e54">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#f3f6f5;--card:#fff;--tx:#14211f;--mu:#566663;--ln:#d9e2e0;--pr:#0b5e54;--ok:#116b36;--okb:#dcf3e4;--no:#a51d1d;--nob:#fbe1e1;--ev:#7a4b00;--evb:#fdedc8}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1615;--card:#182321;--tx:#ecf3f1;--mu:#a2b3af;--ln:#2b3b38;--ok:#8be3ab;--okb:#123d24;--no:#ffb1b1;--nob:#521b1b;--ev:#ffd788;--evb:#4a3508}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.4 -apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;background:var(--pr);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) 16px 14px;z-index:1}
+.w{max-width:640px;margin:auto}h1{font-size:20px;margin:0}
+input,button{font:inherit;border-radius:12px;min-height:48px}
+input[type=search],input[type=password]{width:100%;border:1px solid var(--ln);padding:0 14px;background:var(--card);color:var(--tx);-webkit-appearance:none;appearance:none}
+header input{margin-top:12px}
+:focus-visible{outline:3px solid #f2b632;outline-offset:2px}
+main{padding:16px 16px calc(env(safe-area-inset-bottom) + 24px)}
+#n{color:var(--mu);margin:0 0 12px;font-size:15px}
+.c{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:16px;margin-bottom:12px}
+.c h2{font-size:18px;margin:0;overflow-wrap:anywhere}.r{color:var(--mu);font-variant-numeric:tabular-nums}
+.e{margin:12px 0;padding:10px 14px;border-radius:10px;font-weight:700;font-size:19px}
+.A{background:var(--okb);color:var(--ok)}.N{background:var(--nob);color:var(--no)}.E{background:var(--evb);color:var(--ev)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:15px}dt{color:var(--mu)}dd{margin:0}
+.a{font-size:15px;margin:12px 0 0;color:var(--ev)}
+form{margin-top:10vh}form label{display:block;margin-bottom:8px;font-weight:600}
+button{background:var(--pr);color:#fff;border:0;padding:0 18px;font-weight:600}form button{width:100%;margin-top:12px}
+.k{display:flex!important;gap:10px;align-items:center;margin:14px 0 0;font-weight:400!important}.k input{width:22px;height:22px;min-height:0}
+#er{color:var(--no);min-height:24px}#out{background:none;color:var(--mu);font-weight:400;text-decoration:underline;padding:0}
+.t{display:flex;gap:8px;margin-top:12px}.t button{flex:1;background:transparent;border:2px solid #fff}.t [aria-pressed=true]{background:#fff;color:#0b5e54}
+</style></head><body>
+<header><div class="w"><h1>Permisos de Verano 2026-2027</h1>
+<div id="t" class="t" role="group" aria-label="Tipo de búsqueda" hidden><button type="button" data-m="rut" aria-pressed="true">Por RUT</button><button type="button" data-m="nombre" aria-pressed="false">Por nombre</button></div>
+<input id="q" type="search" hidden placeholder="Ej: 12345678" inputmode="numeric" aria-label="Buscar por RUT" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></div></header>
+<main class="w">
+<form id="f"><label for="p">Clave de acceso</label><input id="p" type="password" autocomplete="current-password" autocapitalize="off" required>
+<label class="k"><input id="m" type="checkbox"> Recordar en este teléfono</label>
+<button>Entrar</button><p id="er" role="alert"></p></form>
+<section id="s" hidden><p id="n" aria-live="polite"></p><div id="l"></div><button id="out" type="button">Cerrar sesión</button></section>
+</main>
+<script>
+const $=i=>document.getElementById(i),K='permisos-clave';let D=[],modo='rut';
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const b=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const store={get(){try{return localStorage.getItem(K)}catch{return null}},set(v){try{v?localStorage.setItem(K,v):localStorage.removeItem(K)}catch{}}};
+async function abrir(clave){
+  const r=await fetch('datos.json',{cache:'no-cache'});if(!r.ok)throw new Error('red');
+  const j=await r.json(),k0=await crypto.subtle.importKey('raw',new TextEncoder().encode(clave),'PBKDF2',false,['deriveKey']);
+  const k=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b(j.salt),iterations:j.iter,hash:'SHA-256'},k0,{name:'AES-GCM',length:256},false,['decrypt']);
+  let t;try{t=await crypto.subtle.decrypt({name:'AES-GCM',iv:b(j.iv)},k,b(j.data))}catch{throw new Error('clave')}
+  D=JSON.parse(new TextDecoder().decode(t));
+  for(const x of D){x._n=norm(x.nombre);x._r=x.rut.replace(/\W/g,'').toLowerCase()}
+  $('f').hidden=true;$('s').hidden=$('q').hidden=$('t').hidden=false;pinta();
+}
+const fmt=r=>{const[a,d]=r.split('-');return a.replace(/\B(?=(\d{3})+$)/g,'.')+'-'+d};
+const EST={Autorizado:['A','✓ Aprobado'],NO:['N','✕ Rechazado'],'Evaluación':['E','… En evaluación, sin resolución']};
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function buscar(q){
+  if(modo==='rut'){const r=q.replace(/[.\-\s]/g,'').toLowerCase();return r.length<3?null:D.filter(x=>x._r.startsWith(r))}
+  const w=norm(q).split(/\s+/).filter(Boolean);
+  return w.join('').length<2?null:D.filter(x=>w.every(p=>x._n.includes(p)));
+}
+function cambia(m){modo=m;const q=$('q'),r=m==='rut';
+  for(const b of $('t').children)b.setAttribute('aria-pressed',b.dataset.m===m);
+  q.value='';q.inputMode=r?'numeric':'text';q.placeholder=r?'Ej: 12345678':'Ej: María González';q.setAttribute('aria-label',r?'Buscar por RUT':'Buscar por nombre');pinta();q.focus()}
+function pinta(){
+  const l=$('l'),r=buscar($('q').value);l.replaceChildren();
+  if(!r){$('n').textContent=modo==='rut'?'Escribe el RUT, con o sin puntos y guion. Si termina en K, basta con los números.':'Escribe el nombre, el apellido o una parte.';return}
+  $('n').textContent=r.length?r.length+(r.length>1?' resultados':' resultado'):(modo==='rut'?'Sin resultados. Revisa el RUT o busca por nombre.':'Sin resultados. Prueba solo con un apellido o busca por RUT.');
+  for(const x of r){
+    const c=el('article','c'),e=EST[x.estado];c.append(el('h2','',x.nombre),el('div','r',fmt(x.rut)),el('div','e '+e[0],e[1]));
+    const d=el('dl');for(const[a,v]of[['Postulación','N° '+x.n+', '+x.fecha],['Rubro',x.rubro],['Lugar',x.lugar],['Deuda',x.deuda]])if(v)d.append(el('dt','',a),el('dd','',v));
+    c.append(d);
+    if(D.some(y=>y._r===x._r&&y.estado!==x.estado))c.append(el('p','a','Este RUT tiene otra postulación con distinto estado. Revisa ambas.'));
+    l.append(c);
+  }
+}
+$('t').addEventListener('click',e=>{if(e.target.dataset.m)cambia(e.target.dataset.m)});
+$('q').addEventListener('input',()=>{pinta();scrollTo(0,0)});
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()});
+$('f').addEventListener('submit',async e=>{e.preventDefault();$('er').textContent='Abriendo…';const v=$('p').value.trim();
+  try{await abrir(v);$('er').textContent='';if($('m').checked)store.set(v);$('p').value='';$('q').focus()}
+  catch(x){$('er').textContent=x.message==='clave'?'Clave incorrecta. Inténtalo otra vez.':'No se pudieron cargar los datos. Revisa tu conexión.'}});
+$('out').addEventListener('click',()=>{store.set(null);location.reload()});
+const g=store.get();if(g)abrir(g).catch(x=>{if(x.message==='clave')store.set(null);$('er').textContent=x.message==='clave'?'La clave cambió. Ingresa la nueva.':'No se pudieron cargar los datos. Revisa tu conexión.'});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
