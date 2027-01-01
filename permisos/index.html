@@ -33,6 +33,7 @@ button{background:var(--pr);color:#fff;border:0;padding:0 18px;font-weight:600}f
 .k{display:flex!important;gap:10px;align-items:center;margin:14px 0 0;font-weight:400!important}.k input{width:22px;height:22px;min-height:0}
 #er{color:var(--no);min-height:24px}#out{background:none;color:var(--mu);font-weight:400;text-decoration:underline;padding:0}
 .t{display:flex;gap:8px;margin-top:12px}.t button{flex:1;background:transparent;border:2px solid #fff}.t [aria-pressed=true]{background:#fff;color:#0b5e54}
+footer{margin-top:32px;text-align:center;color:var(--mu);font-size:14px}
 </style></head><body>
 <header><div class="w"><h1>Permisos de Verano 2026-2027</h1>
 <div id="t" class="t" role="group" aria-label="Tipo de búsqueda" hidden><button type="button" data-m="rut" aria-pressed="true">Por RUT</button><button type="button" data-m="nombre" aria-pressed="false">Por nombre</button></div>
@@ -42,6 +43,7 @@ button{background:var(--pr);color:#fff;border:0;padding:0 18px;font-weight:600}f
 <label class="k"><input id="m" type="checkbox"> Recordar en este teléfono</label>
 <button>Entrar</button><p id="er" role="alert"></p></form>
 <section id="s" hidden><p id="n" aria-live="polite"></p><div id="l"></div><button id="out" type="button">Cerrar sesión</button></section>
+<footer>Creado por Rodrigo Vega</footer>
 </main>
 <script>
 const $=i=>document.getElementById(i),K='permisos-clave';let D=[],modo='rut';
